@@ -113,8 +113,8 @@ export default function AIAnalysisPage() {
         throw new Error('Invalid analysis data received.');
       }
     } catch (err) {
-      console.error('AI Analysis failed:', err);
-      const errorMsg = err?.response?.detail || 'Failed to generate AI match analysis. Please try again.';
+      console.log("ai error detail:", err.response?.data?.detail)
+      const errorMsg = err?.response?.data?.detail || 'Failed to generate AI match analysis. Please try again.';
       setAnalysisError(errorMsg);
       toast.error('AI analysis request failed');
     } finally {
@@ -179,7 +179,7 @@ export default function AIAnalysisPage() {
 
   return (
     <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full flex flex-col gap-8">
-      {/* ── Top Back & Step Progress Header ── */}
+      {/* Top */}
       <div className="flex flex-col gap-4">
         <button
           type="button"
@@ -249,7 +249,7 @@ export default function AIAnalysisPage() {
         </div>
       </div>
 
-      {/* ── Used / Selected Resume Banner ── */}
+      {/* selected resume */}
       <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
@@ -350,9 +350,9 @@ export default function AIAnalysisPage() {
 
           <div className="space-y-1 max-w-md">
             <h3 className="text-base font-bold text-gray-900 dark:text-white">
-              AI Analysis Unavailable
+              AI Analysis Failed
             </h3>
-            <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+            <p className="text-xs sm:text-sm text-red-500 dark:text-red-400">
               {analysisError}
             </p>
           </div>
@@ -587,10 +587,8 @@ export default function AIAnalysisPage() {
           onClick={() => {
             navigate(`/candidate/jobs/${jobId}/ai-analysis/cover-letter`, {
               state: {
-                jobId,
                 selectedResume,
                 job,
-                aiAnalysis: analysis,
               },
             });
           }}
