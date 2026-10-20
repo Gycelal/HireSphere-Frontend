@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import  { useState, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { privateApi } from '../../../services/api';
 import { validateResumeFile, uploadResumeToCloudinary } from '../../../utils/resumeUtils';
@@ -23,7 +23,6 @@ export default function ResumeUploadZone({
       const cloudJson = await uploadResumeToCloudinary(file);
       setUploadProgress(75);
 
-      // 2. Post to backend endpoint
       const payload = {
         public_id: cloudJson.public_id,
         file_url: cloudJson.secure_url,
@@ -158,7 +157,7 @@ export default function ResumeUploadZone({
       <input
         ref={fileInputRef}
         type="file"
-        accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        accept=".pdf,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         className="hidden"
         onChange={(e) => {
           const file = e.target.files?.[0];

@@ -9,11 +9,9 @@ export const ALLOWED_RESUME_TYPES = [
 export const MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 /**
- * Validates whether the given file is an allowed resume format and within size limits.
- * Shows a toast error if validation fails.
- * 
+ * Validates resume format and  size limits.
  * @param {File} file 
- * @returns {boolean} true if valid, false otherwise
+ * @returns {boolean} 
  */
 export const validateResumeFile = (file) => {
   if (!file) return false;

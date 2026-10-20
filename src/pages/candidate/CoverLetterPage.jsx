@@ -1,16 +1,15 @@
 import { useCallback, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
+import CoverLetterAssistant from '../../components/candidate/apply/CoverLetterAssistant';
 import CoverLetterEditor from '../../components/candidate/apply/CoverLetterEditor';
 import { privateApi } from '../../services/api';
 
-// text to html for tiptap
+// plain-text / AI response → Tiptap HTML
 function normaliseToHtml(raw) {
   if (!raw) return '';
-
   const trimmed = raw.trim();
   if (trimmed.startsWith('<')) return trimmed;
-
   return trimmed
     .split(/\n{2,}/)
     .map((para) => {
@@ -22,59 +21,82 @@ function normaliseToHtml(raw) {
 }
 
 export default function CoverLetterPage() {
-
-  const { jobId } = useParams();
-  const navigate = useNavigate();
-  const location = useLocation();
-  console.log("location object:", location)
+  const { jobId }  = useParams();
+  const navigate   = useNavigate();
+  const location   = useLocation();
 
   // Route state received from AI Analysis page
-  const job = location.state?.job || null;
+  const job            = location.state?.job            || null;
   const selectedResume = location.state?.selectedResume || null;
+  const aiAnalysis     = location.state?.aiAnalysis     || null;
 
-  // Editor state
+  // ── editor state (source of truth) ────────────────────────────────────────
   const [editorState, setEditorState] = useState({
-    html: '',
-    text: '',
-    wordCount: 0,
-    charCount: 0,
+    html: '', text: '', wordCount: 0, charCount: 0,
   });
+  // Drives content injection into Tiptap via initialContent prop
   const [generatedContent, setGeneratedContent] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
+  // Tracks whether an AI proposal is currently being previewed in the editor
+  const [pendingProposal, setPendingProposal] = useState(null); // { snapshotHtml }
+
+  const [isGenerating,  setIsGenerating]  = useState(false);
   const [generateError, setGenerateError] = useState(null);
+
+  // ── assistant panel ────────────────────────────────────────────────────────
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   const handleEditorUpdate = useCallback((data) => {
     setEditorState(data);
   }, []);
 
-  const recruiterInfo = job?.recruiter;
-  const companyName =
-    recruiterInfo?.company_or_brand_name ||
-    (recruiterInfo?.first_name ? `${recruiterInfo.first_name} ${recruiterInfo.last_name || ''}`: 'Company');
-
+  // ── one-shot generation ───────────────────────────────────────────────────
   const handleGenerate = useCallback(async () => {
     setIsGenerating(true);
     setGenerateError(null);
     try {
-      const payload = {
-        job_id: jobId,
+      const res = await privateApi.post('candidate/ai/generate-cover-letter/', {
+        job_id:    jobId,
         resume_id: selectedResume?.id,
-      };
-      const res = await privateApi.post('candidate/ai/generate-cover-letter/', payload);
-      const coverLetter = res?.data?.cover_letter || '';
-      setGeneratedContent(normaliseToHtml(coverLetter));
+      });
+      setGeneratedContent(normaliseToHtml(res?.data?.cover_letter || ''));
     } catch (err) {
-      const errorMessage = err.response?.data?.detail || 'Failed to generate cover letter. Please try again.';
-      setGenerateError(errorMessage);
+      setGenerateError(
+        err.response?.data?.detail || 'Failed to generate cover letter. Please try again.'
+      );
     } finally {
       setIsGenerating(false);
     }
   }, [jobId, selectedResume]);
 
+  // ── assistant proposal handlers ───────────────────────────────────────────
+  // Called immediately when AI returns an update — previews in editor
+  const handlePreview = useCallback((html) => {
+    setPendingProposal({ snapshotHtml: editorState.html });
+    setGeneratedContent(html);
+  }, [editorState.html]);
+
+  // User approved — content is already in the editor, just clear pending state
+  const handleApprove = useCallback(() => {
+    setPendingProposal(null);
+  }, []);
+
+  // User rejected — restore original content
+  const handleReject = useCallback((snapshotHtml) => {
+    setGeneratedContent(snapshotHtml);
+    setPendingProposal(null);
+  }, []);
+
+  const recruiterInfo = job?.recruiter;
+  const companyName   =
+    recruiterInfo?.company_or_brand_name ||
+    (recruiterInfo?.first_name
+      ? `${recruiterInfo.first_name} ${recruiterInfo.last_name || ''}`
+      : 'Company');
+
   const hasContent = editorState.text.trim().length > 0;
 
   return (
-    <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full flex flex-col gap-8">
+    <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full flex flex-col gap-8">
 
       {/* ── Top Navigation & Header ── */}
       <div className="flex flex-col gap-4">
@@ -125,90 +147,117 @@ export default function CoverLetterPage() {
         </div>
       </div>
 
-      {/* ── Editor Container ── */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col gap-5">
+      {/* ── Editor + Assistant split layout ── */}
+      <div className={`flex gap-5 items-start transition-all duration-300 ${assistantOpen ? 'flex-col lg:flex-row' : 'flex-col'}`}>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-gray-800">
+        {/* Editor card */}
+        <div className={`bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col gap-5 transition-all duration-300 ${assistantOpen ? 'w-full lg:flex-1 min-w-0' : 'w-full'}`}>
 
-          {/* one shot generation or ai assistant */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[0.68rem] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 pl-0.5">
-              Start with AI
-            </span>
-            <div className="inline-flex items-stretch rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-0.5 gap-0.5">
-              {/* generae with ai */}
-              <button
-                type="button"
-                id="generate-cover-letter-btn"
-                disabled={isGenerating}
-                onClick={handleGenerate}
-                title="Instantly generate a complete cover letter tailored to this job"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-sm font-semibold
-                  text-white bg-gradient-to-r from-violet-600 to-purple-600
-                  hover:from-violet-700 hover:to-purple-700
-                  active:scale-[0.98] transition-all duration-150 shadow-sm shadow-violet-500/25 cursor-pointer
-                  disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {isGenerating ? (
-                  <>
-                    <span className="material-symbols-outlined text-[1.05rem] animate-spin">progress_activity</span>
-                    <span>Generating…</span>
-                  </>
-                ) : (
-                  <>
-                    <span className="material-symbols-outlined text-[1.05rem]">auto_awesome</span>
-                    <span>Generate draft</span>
-                  </>
-                )}
-              </button>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-gray-800">
 
-              {/* Assistant */}
-              <button
-                type="button"
-                title="Frame your cover letter through a guided AI conversation"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-sm font-medium
-                  text-gray-600 dark:text-gray-400
-                  hover:text-violet-700 dark:hover:text-violet-300
-                  hover:bg-white dark:hover:bg-gray-700/50
-                  active:scale-[0.98] transition-all duration-150 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[1.05rem]">chat</span>
-                <span>Write with assistant</span>
-              </button>
+            {/* AI action buttons */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[0.68rem] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 pl-0.5">
+                Start with AI
+              </span>
+              <div className="inline-flex items-stretch rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 p-0.5 gap-0.5">
+
+                {/* Generate draft */}
+                <button
+                  type="button"
+                  id="generate-cover-letter-btn"
+                  disabled={isGenerating}
+                  onClick={handleGenerate}
+                  title="Instantly generate a complete cover letter tailored to this job"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-sm font-semibold
+                    text-white bg-gradient-to-r from-violet-600 to-purple-600
+                    hover:from-violet-700 hover:to-purple-700
+                    active:scale-[0.98] transition-all duration-150 shadow-sm shadow-violet-500/25 cursor-pointer
+                    disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  {isGenerating ? (
+                    <>
+                      <span className="material-symbols-outlined text-[1.05rem] animate-spin">progress_activity</span>
+                      <span>Generating…</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-[1.05rem]">auto_awesome</span>
+                      <span>Generate draft</span>
+                    </>
+                  )}
+                </button>
+
+                {/* Write with assistant — toggles the panel */}
+                <button
+                  type="button"
+                  id="open-assistant-btn"
+                  onClick={() => setAssistantOpen((prev) => !prev)}
+                  title="Frame your cover letter through a guided AI conversation"
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[10px] text-sm font-medium
+                    active:scale-[0.98] transition-all duration-150 cursor-pointer
+                    ${assistantOpen
+                      ? 'bg-white dark:bg-gray-700/70 text-violet-700 dark:text-violet-300 shadow-sm'
+                      : 'text-gray-600 dark:text-gray-400 hover:text-violet-700 dark:hover:text-violet-300 hover:bg-white dark:hover:bg-gray-700/50'
+                    }`}
+                >
+                  <span className="material-symbols-outlined text-[1.05rem]">chat</span>
+                  <span>Write with assistant</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Word / Char counter */}
+            <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 font-medium">
+              <span>{editorState.wordCount} words</span>
+              <span>•</span>
+              <span>{editorState.charCount} characters</span>
             </div>
           </div>
 
-          {/* Word / Char Counter */}
-          <div className="flex items-center gap-3 text-xs text-gray-500 dark:text-gray-400 font-medium">
-            <span>{editorState.wordCount} words</span>
-            <span>•</span>
-            <span>{editorState.charCount} characters</span>
-          </div>
+          {/* Generate error banner */}
+          {generateError && (
+            <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 text-xs text-red-700 dark:text-red-300">
+              <span className="material-symbols-outlined text-[1.15rem] text-red-500 shrink-0">error</span>
+              <p className="leading-relaxed">{generateError}</p>
+              <button
+                type="button"
+                onClick={() => setGenerateError(null)}
+                className="ml-auto shrink-0 text-red-400 hover:text-red-600 transition-colors cursor-pointer"
+                title="Dismiss"
+              >
+                <span className="material-symbols-outlined text-[1rem]">close</span>
+              </button>
+            </div>
+          )}
+
+          {/* Editor */}
+          <CoverLetterEditor
+            onUpdate={handleEditorUpdate}
+            initialContent={generatedContent}
+            isGenerating={isGenerating}
+            isPending={!!pendingProposal}
+          />
         </div>
 
-
-        {/* error banner */}
-        {generateError && (
-          <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 text-xs text-red-700 dark:text-red-300">
-            <span className="material-symbols-outlined text-[1.15rem] text-red-500 shrink-0">error</span>
-            <p className="leading-relaxed">{generateError}</p>
-            <button
-              type="button"
-              onClick={() => setGenerateError(null)}
-              className="ml-auto shrink-0 text-red-400 hover:text-red-600 transition-colors cursor-pointer"
-              title="Dismiss"
-            >
-              <span className="material-symbols-outlined text-[1rem]">close</span>
-            </button>
+        {/* Assistant panel — same height as editor card */}
+        {assistantOpen && (
+          <div className="w-full lg:w-[380px] xl:w-[420px] shrink-0 self-stretch"
+            style={{ minHeight: '520px' }}>
+            <div className="h-full" style={{ minHeight: '520px' }}>
+              <CoverLetterAssistant
+                jobId={jobId}
+                resumeId={selectedResume?.id}
+                editorHtml={editorState.html}
+                editorText={editorState.text}
+                onPreview={handlePreview}
+                onApprove={handleApprove}
+                onReject={handleReject}
+                onClose={() => setAssistantOpen(false)}
+              />
+            </div>
           </div>
         )}
-
-        {/* Editor */}
-        <CoverLetterEditor
-          onUpdate={handleEditorUpdate}
-          initialContent={generatedContent}
-          isGenerating={isGenerating}
-        />
       </div>
 
       <ApplyBottomBar
@@ -247,7 +296,7 @@ export default function CoverLetterPage() {
             bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700
             active:scale-[0.98] transition-all duration-200 shadow-md shadow-violet-500/25 dark:shadow-violet-950/50 cursor-pointer"
         >
-          <span>Save & Continue</span>
+          <span>Review Application</span>
           <span className="material-symbols-outlined text-[1.1rem]">arrow_forward</span>
         </button>
       </ApplyBottomBar>

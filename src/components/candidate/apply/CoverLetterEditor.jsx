@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
+import { useEffect } from 'react';
 
 
 function ToolbarBtn({ onClick, isActive, disabled, title, icon, children }) {
@@ -35,7 +35,7 @@ function Divider() {
   return <span className="w-px h-5 bg-gray-200 dark:bg-gray-700 mx-0.5 shrink-0" />;
 }
 
-export default function CoverLetterEditor({ placeholder = '', onUpdate, initialContent = '', isGenerating = false }) {
+export default function CoverLetterEditor({ placeholder = '', onUpdate, initialContent = '', isGenerating = false, isPending = false }) {
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -70,7 +70,11 @@ export default function CoverLetterEditor({ placeholder = '', onUpdate, initialC
   const isEmpty = editor ? editor.isEmpty : true;
 
   return (
-    <div className="cover-letter-editor-root flex flex-col rounded-xl overflow-hidden border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/40 focus-within:border-violet-500 dark:focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-500/20 dark:focus-within:ring-violet-400/20 transition-all duration-200">
+    <div className={`cover-letter-editor-root flex flex-col rounded-xl overflow-hidden transition-all duration-300
+      ${ isPending
+        ? 'border-2 border-amber-400 dark:border-amber-500 ring-2 ring-amber-400/20 dark:ring-amber-500/15 bg-gray-50/60 dark:bg-gray-800/40'
+        : 'border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/40 focus-within:border-violet-500 dark:focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-500/20 dark:focus-within:ring-violet-400/20'
+      }`}>
 
       <div className="flex items-center flex-wrap gap-0.5 px-3 py-2 border-b border-gray-200 dark:border-gray-700 bg-white/80 dark:bg-gray-900/60 backdrop-blur-sm">
 
@@ -166,6 +170,13 @@ export default function CoverLetterEditor({ placeholder = '', onUpdate, initialC
       </div>
 
       <div className="relative">
+        {/* Pending proposal banner */}
+        {isPending && (
+          <div className="flex items-center gap-2 px-3.5 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800/40 text-xs text-amber-700 dark:text-amber-400">
+            <span className="material-symbols-outlined text-[1rem] shrink-0">auto_awesome</span>
+            <span className="font-medium">AI suggestion previewed — approve or reject in the assistant panel</span>
+          </div>
+        )}
         {isGenerating && (
           <div className="absolute inset-0 z-10 flex flex-col gap-3 p-5 sm:p-6 bg-white/80 dark:bg-gray-900/80 backdrop-blur-[2px] rounded-b-xl">
             <div className="flex items-center gap-2 mb-1">

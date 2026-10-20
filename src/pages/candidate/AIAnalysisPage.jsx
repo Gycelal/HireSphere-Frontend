@@ -178,7 +178,7 @@ export default function AIAnalysisPage() {
   const strokeDashoffset = circumference - (scorePercent / 100) * circumference;
 
   return (
-    <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full flex flex-col gap-8">
+    <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full flex flex-col gap-8">
       {/* Top */}
       <div className="flex flex-col gap-4">
         <button
@@ -623,7 +623,7 @@ export default function AIAnalysisPage() {
             bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700
             active:scale-[0.98] transition-all duration-200 shadow-md shadow-violet-500/25 dark:shadow-violet-950/50 cursor-pointer"
         >
-          <span>Continue Application</span>
+          <span>Review Application</span>
           <span className="material-symbols-outlined text-[1.1rem]">
             arrow_forward
           </span>

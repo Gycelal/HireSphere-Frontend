@@ -7,7 +7,7 @@ import ResumeUploadZone from '../../components/candidate/apply/ResumeUploadZone'
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
 
 export default function ResumeSelectionPage() {
-  const { id: jobId } = useParams();
+  const { jobId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -23,7 +23,7 @@ export default function ResumeSelectionPage() {
 
   // Fetch job details using jobId if not available from navigation state
   useEffect(() => {
-    if (job || !jobId) return;
+    if (!jobId || String(job?.id) === String(jobId)) return;
 
     let isMounted = true;
     const fetchJobDetails = async () => {
@@ -34,7 +34,8 @@ export default function ResumeSelectionPage() {
           setJob(res.data);
         }
       } catch (err) {
-        toast.error('Failed to load job details');
+        if(!isMounted) return;
+        toast.error( err.response?.data?.detail|| 'Failed to load job details');
         navigate('/find-jobs');
       } finally {
         if (isMounted) {
@@ -42,9 +43,7 @@ export default function ResumeSelectionPage() {
         }
       }
     };
-
     fetchJobDetails();
-
     return () => {
       isMounted = false;
     };
@@ -68,15 +67,19 @@ export default function ResumeSelectionPage() {
           fetchedDefault = defaultResume;
         }
       } catch (err) {
-        toast.error('Failed to load default resume');
+        if(isMounted){
+          toast.error(err.response?.data?.detail || 'Failed to load default resume');
+        }
       }
 
-      //Recently Used Resumes
+      //recently used resumes
       try {
         const recentRes = await privateApi.get('candidate/resume/recent/');
         fetchedRecents = recentRes.data || [];
       } catch (err) {
-        console.warn('Could not fetch recently used resumes from endpoint:', err);
+        if(isMounted){
+          toast.error(err.response?.data?.detail || "Failed to fetch Recently used resumes...")
+        }
       }
 
       if (isMounted) {
@@ -98,7 +101,6 @@ export default function ResumeSelectionPage() {
     };
   }, []);
 
-  
   const handleSelectResume = (resumeItem) => {
     setSelectedResume(resumeItem);
   };
@@ -124,7 +126,7 @@ export default function ResumeSelectionPage() {
   const companyName = recruiterInfo?.company_or_brand_name || job?.company_name || recruiterInfo?.first_name + ' ' + recruiterInfo?.last_name ;
 
   return (
-    <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full flex flex-col gap-8">
+    <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full flex flex-col gap-8">
       <div className="flex flex-col gap-4">
         <button
           type="button"
