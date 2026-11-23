@@ -1,7 +1,7 @@
 import { useState, useRef } from "react";
 import toast from "react-hot-toast";
 import { privateApi } from "../../../services/api";
-import { validateResumeFile, uploadResumeToCloudinary } from "../../../utils/resumeUtils";
+import { validateResumeFile } from "../../../utils/resumeUtils";
 
 const ResumeManager = ({ savedResume, savedResumeFilename, onSuccess, readOnly = false }) => {
   const [isDragging, setIsDragging] = useState(false);
@@ -14,19 +14,20 @@ const ResumeManager = ({ savedResume, savedResumeFilename, onSuccess, readOnly =
 
     setIsUploading(true);
     try {
-      const cloudJson = await uploadResumeToCloudinary(file);
+      const uuid = crypto.randomUUID();
 
-      await privateApi.patch("/candidate/profile/resume/", {
-        public_id: cloudJson.public_id,
-        file_url: cloudJson.secure_url,
-        file_name: file.name,
+      const formData = new FormData();
+      formData.append("upload_key", uuid);
+      formData.append("file", file);
+
+      await privateApi.patch("/candidate/profile/resume/", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
       });
 
       toast.success("Resume uploaded successfully!");
       if (onSuccess) await onSuccess();
     } catch (err) {
-      console.error(err);
-      toast.error("Resume upload failed. Please try again.");
+      toast.error(err.response?.data?.detail || "Resume upload failed. Please try again.");
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -41,7 +42,7 @@ const ResumeManager = ({ savedResume, savedResumeFilename, onSuccess, readOnly =
       if (onSuccess) await onSuccess();
     } catch (err) {
       console.error(err);
-      toast.error("Failed to remove resume.");
+      toast.error(err.response?.data?.detail || "Failed to remove resume.");
     } finally {
       setIsRemoving(false);
     }

@@ -23,7 +23,7 @@ const CandidateProfile = () => {
   const [profileData, setProfileData] = useState(null);
   const [skills, setSkills] = useState([]);
   const firstFieldRef = useRef(null);
-  console.log("profile form data:", profileData);
+  
   const profileForm = useForm({
     resolver: zodResolver(candidateProfileValidationSchema),
     mode: "onTouched",
@@ -115,7 +115,6 @@ const CandidateProfile = () => {
     getProfileData();
   }, []);
 
-  // Scroll to Personal Info section when edit mode activates
   useEffect(() => {
     if (isEditing) {
       firstFieldRef.current?.scrollIntoView({
@@ -144,7 +143,7 @@ const CandidateProfile = () => {
     const firstElError = Object.values(err).find((e) => e?.message);
     return firstElError?.message || "Invalid skill(s) provided";
   };
-
+  console.log("Profile data:", profileData)
   return (
     <div className="flex flex-col gap-6">
       {/* ── Page header ── */}
@@ -203,10 +202,9 @@ const CandidateProfile = () => {
               <SectionCard title="Resume" icon="description">
                 <ResumeManager
                   savedResume={
-                    profileData?.profile?.resume_url ||
-                    profileData?.profile?.resume
+                    profileData?.profile?.default_resume?.file_url
                   }
-                  savedResumeFilename={profileData?.profile?.resume_filename}
+                  savedResumeFilename={profileData?.profile?.default_resume?.file_name}
                   onSuccess={getProfileData}
                 />
               </SectionCard>

@@ -18,10 +18,8 @@ export const validateResumeFile = (file) => {
 
   const isAllowedExt = /\.(pdf|docx)$/i.test(file.name);
   
-  // Browsers sometimes fail to infer file.type for docx; check if MIME is allowed or empty
   const isAllowedMime = ALLOWED_RESUME_TYPES.includes(file.type);
 
-  // Require valid extension AND (valid MIME or empty MIME)
   if (!isAllowedExt || (!isAllowedMime && file.type !== "")) {
     toast.error("Only PDF or Word documents (.pdf, .docx) are allowed.");
     return false;

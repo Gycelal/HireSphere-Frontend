@@ -30,7 +30,7 @@ const FindJobs = () => {
   );
   const debouncedSearch = useDebounce(search, 500);
   const debouncedLocation = useDebounce(location, 500);
-  
+
   const prevFilters = useRef({
     debouncedSearch,
     debouncedLocation,
@@ -90,9 +90,7 @@ const FindJobs = () => {
       };
       const result = await privateApi.get("jobs/", { params });
       setJobs(result?.data?.results);
-      console.log("total job count:", result.data.count);
       setTotalJobs(result?.data?.count);
-      console.log("result.data", result.data);
     } catch (err) {
       toast.error(err.message);
     }
@@ -173,7 +171,6 @@ const FindJobs = () => {
                 options={JOB_SORT_OPTIONS}
                 value={orderingValue || ""}
                 onChange={(e) => {
-                  console.log("sort option selected:", e.target.value);
                   setOrderingValue(e.target.value);
                 }}
               />

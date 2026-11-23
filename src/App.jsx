@@ -40,6 +40,7 @@ import { fetchCurrentUser } from './store/slices/authSlice'
 import toast from 'react-hot-toast'
 import CoverLetterPage from './pages/candidate/CoverLetterPage'
 import ReviewApplicationPage from './pages/candidate/ReviewApplicationPage'
+import ApplicationLayout from './layouts/ApplicationLayout'
 
 function App () {
   const mode = useSelector(state => state.theme.mode)
@@ -126,10 +127,12 @@ function App () {
               <Route element={<HomeLayout />}>
                 <Route path='find-jobs' element={<FindJobs />} />
                 <Route path='jobs/:jobId' element={<HomeJobDetailsPage />} />
-                <Route path='jobs/:jobId/apply' element={<ResumeSelectionPage />} />
-                <Route path='jobs/:jobId/ai-analysis' element={<AIAnalysisPage />} />
-                <Route path='jobs/:jobId/ai-analysis/cover-letter' element={<CoverLetterPage />} />
-                <Route path='jobs/:jobId/review' element={<ReviewApplicationPage />} />
+                <Route path='jobs/:jobId/apply' element={<ApplicationLayout/>}>
+                  <Route index element={<ResumeSelectionPage />} />
+                  <Route path='ai-analysis' element={<AIAnalysisPage />} />
+                  <Route path='cover-letter' element={<CoverLetterPage />} />
+                  <Route path='review' element={<ReviewApplicationPage />} />
+                </Route>
                 <Route path='recruiter/:id' element={<CandidateRecruiterProfilePage />} />
                 <Route path='recruiter/profile/:id' element={<CandidateRecruiterProfilePage />} />
               </Route>

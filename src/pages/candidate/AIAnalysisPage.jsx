@@ -1,109 +1,54 @@
-import React, { useState, useEffect, useCallback, useId } from 'react';
+import React, { useState, useEffect, useCallback, useId, useContext } from 'react';
 import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
+import { ApplicationContext } from '../../layouts/ApplicationLayout';
 
 export default function AIAnalysisPage() {
-  const { id: jobId } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const selectedResumeId = searchParams.get('selectedResumeId');
 
-  // Job & Resume states from router navigation state or fetched
-  const [job, setJob] = useState(location.state?.job || null);
-  const [selectedResume, setSelectedResume] = useState(location.state?.selectedResume || null);
-  const [loadingJob, setLoadingJob] = useState(!location.state?.job);
+  const { job, loadingJob, selectedResume, aiAnalysis, setAiAnalysis } = useContext(ApplicationContext)
 
-  const [analysis, setAnalysis] = useState(null);
-  const [loadingAnalysis, setLoadingAnalysis] = useState(true);
+  const [loadingAnalysis, setLoadingAnalysis] = useState(!aiAnalysis);
   const [analysisError, setAnalysisError] = useState(null);
 
   // Stable ID for SVG gradient definitions to avoid collisions across multiple instances
   const rawId = useId();
-  const gradId = `scoreGrad-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}` ;
-
-  // Fetches job details by id if it is not available
-  useEffect(() => {
-    if (job || !jobId) return;
-
-    let isMounted = true;
-    const fetchJob = async () => {
-      setLoadingJob(true);
-      try {
-        const res = await privateApi.get(`jobs/${jobId}/`);
-        if (isMounted) {
-          setJob(res.data);
-        }
-      } catch (err) {
-        console.error('Failed to load job details:', err);
-        toast.error('Failed to load job details');
-        navigate('/find-jobs');
-      } finally {
-        if (isMounted) {
-          setLoadingJob(false);
-        }
-      }
-    };
-
-    fetchJob();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [jobId, job, navigate]);
-
-  // Fetches selected resume by its id if not available
-  useEffect(() => {
-    if (selectedResume) return;
-
-    if (!selectedResumeId) {
-      toast.error('Please select a resume to proceed.');
-      navigate(`/candidate/jobs/${jobId}/apply`);
-      return;
-    }
-
-    let isMounted = true;
-    const fetchSelectedResume = async () => {
-      try {
-        const res = await privateApi.get(`candidate/resume/${selectedResumeId}/`);
-        if (isMounted) {
-          setSelectedResume(res.data);
-        }
-      } catch (err) {
-        if (isMounted) {
-          toast.error('Failed to load selected resume.');
-          navigate(`/candidate/jobs/${jobId}/apply`);
-        }
-      }
-    };
-
-    fetchSelectedResume();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedResume, selectedResumeId, jobId, navigate]);
+  const gradId = `scoreGrad-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 
   const runAIAnalysis = useCallback(async () => {
-    if (!jobId || !selectedResume?.id) return;
+    if (!job || !selectedResume) return;
 
     setLoadingAnalysis(true);
     setAnalysisError(null);
 
     try {
-      const payload = {
-        job_id: jobId,
-        resume_id: selectedResume.id,
-      };
 
-      const res = await privateApi.post('candidate/ai/analyze-match/', payload);
-      console.log("ai analysis res:", res)
-      const data = res.data;
+      let response;
 
+      if (selectedResume.source === "local" && selectedResume.file) {
+        const formData = new FormData();
+        formData.append("job_id", job.id);
+        formData.append("file", selectedResume.file);
+
+        response = await privateApi.post(
+          "candidate/ai/analyze-match/",
+          formData
+        );
+
+      } else if (selectedResume.id) {
+        response = await privateApi.post(
+          "candidate/ai/analyze-match/",
+          {
+            job_id: job.id,
+            resume_id: selectedResume.id,
+          },
+        );
+      }
+      const data = response.data
       if (data) {
-        setAnalysis({
+        setAiAnalysis({
           match_score: typeof data.match_score === 'number' ? data.match_score : 0,
           matching_strengths: Array.isArray(data.matching_strengths) ? data.matching_strengths : [],
           gaps_identified: Array.isArray(data.gaps_identified) ? data.gaps_identified : [],
@@ -113,20 +58,19 @@ export default function AIAnalysisPage() {
         throw new Error('Invalid analysis data received.');
       }
     } catch (err) {
-      console.log("ai error detail:", err.response?.data?.detail)
       const errorMsg = err?.response?.data?.detail || 'Failed to generate AI match analysis. Please try again.';
       setAnalysisError(errorMsg);
       toast.error('AI analysis request failed');
     } finally {
       setLoadingAnalysis(false);
     }
-  }, [jobId, selectedResume?.id]);
+  }, [job, selectedResume]);
 
   useEffect(() => {
-    if (jobId && selectedResume?.id) {
+    if (job && selectedResume && !aiAnalysis) {
       runAIAnalysis();
     }
-  }, [jobId, selectedResume?.id, runAIAnalysis]);
+  }, [job, selectedResume, runAIAnalysis, aiAnalysis]);
 
   // Helper for score badge & colors
   const getScoreMeta = (score = 0) => {
@@ -169,12 +113,12 @@ export default function AIAnalysisPage() {
     job?.company_name ||
     (recruiterInfo?.first_name ? `${recruiterInfo.first_name} ${recruiterInfo.last_name || ''}` : 'Company');
 
-  const scoreMeta = getScoreMeta(analysis?.match_score || 0);
+  const scoreMeta = getScoreMeta(aiAnalysis?.match_score || 0);
 
   // SVG Circular Meter calculations
   const radius = 52;
   const circumference = 2 * Math.PI * radius;
-  const scorePercent = Math.min(Math.max(analysis?.match_score || 0, 0), 100);
+  const scorePercent = Math.min(Math.max(aiAnalysis?.match_score || 0, 0), 100);
   const strokeDashoffset = circumference - (scorePercent / 100) * circumference;
 
   return (
@@ -183,7 +127,7 @@ export default function AIAnalysisPage() {
       <div className="flex flex-col gap-4">
         <button
           type="button"
-          onClick={() => navigate(`/candidate/jobs/${jobId}/apply`)}
+          onClick={() => navigate(`/candidate/jobs/${job.id}/apply`)}
           className="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-violet-600 dark:hover:text-violet-400 transition-colors duration-200 w-fit font-medium cursor-pointer"
         >
           <span className="material-symbols-outlined text-[1.15rem]">arrow_back</span>
@@ -299,7 +243,7 @@ export default function AIAnalysisPage() {
 
             <button
               type="button"
-              onClick={() => navigate(`/candidate/jobs/${jobId}/apply`)}
+              onClick={() => navigate(`/candidate/jobs/${job.id}/apply`)}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold
                 text-violet-700 dark:text-violet-300
                 bg-violet-50 dark:bg-violet-950/60
@@ -369,14 +313,14 @@ export default function AIAnalysisPage() {
             </button>
             <button
               type="button"
-              onClick={() => navigate(`/candidate/jobs/${jobId}/apply`)}
+              onClick={() => navigate(`/candidate/jobs/${job.id}/apply`)}
               className="px-4 py-2.5 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-200 cursor-pointer"
             >
               Change Resume
             </button>
           </div>
         </div>
-      ) : analysis ? (
+      ) : aiAnalysis ? (
         <div className="flex flex-col gap-6">
           {/* ── Match Score Card ── */}
           <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 sm:p-8 shadow-sm">
@@ -460,13 +404,13 @@ export default function AIAnalysisPage() {
                   </h3>
                 </div>
                 <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/50 px-2 py-0.5 rounded-full border border-emerald-100 dark:border-emerald-900">
-                  {analysis.matching_strengths?.length || 0} Strengths
+                  {aiAnalysis.matching_strengths?.length || 0} Strengths
                 </span>
               </div>
 
-              {analysis.matching_strengths?.length > 0 ? (
+              {aiAnalysis.matching_strengths?.length > 0 ? (
                 <ul className="flex flex-col gap-3">
-                  {analysis.matching_strengths.map((strength, idx) => (
+                  {aiAnalysis.matching_strengths.map((strength, idx) => (
                     <li
                       key={idx}
                       className="flex items-start gap-3 p-3 rounded-xl bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100/60 dark:border-emerald-900/30"
@@ -499,13 +443,13 @@ export default function AIAnalysisPage() {
                   </h3>
                 </div>
                 <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 px-2 py-0.5 rounded-full border border-amber-100 dark:border-amber-900">
-                  {analysis.gaps_identified?.length || 0} Areas
+                  {aiAnalysis.gaps_identified?.length || 0} Areas
                 </span>
               </div>
 
-              {analysis.gaps_identified?.length > 0 ? (
+              {aiAnalysis.gaps_identified?.length > 0 ? (
                 <ul className="flex flex-col gap-3">
-                  {analysis.gaps_identified.map((gap, idx) => (
+                  {aiAnalysis.gaps_identified.map((gap, idx) => (
                     <li
                       key={idx}
                       className="flex items-start gap-3 p-3 rounded-xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-100/60 dark:border-amber-900/30"
@@ -546,13 +490,13 @@ export default function AIAnalysisPage() {
                 </div>
               </div>
               <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-950/50 px-2 py-0.5 rounded-full border border-violet-100 dark:border-violet-900">
-                {analysis.suggestions?.length || 0} Tips
+                {aiAnalysis.suggestions?.length || 0} Tips
               </span>
             </div>
 
-            {analysis.suggestions?.length > 0 ? (
+            {aiAnalysis.suggestions?.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-                {analysis.suggestions.map((suggestion, idx) => (
+                {aiAnalysis.suggestions.map((suggestion, idx) => (
                   <div
                     key={idx}
                     className="flex items-start gap-3 p-4 rounded-xl bg-violet-50/30 dark:bg-violet-950/20 border border-violet-100/70 dark:border-violet-900/30"
@@ -576,7 +520,7 @@ export default function AIAnalysisPage() {
       ) : null}
 
       <ApplyBottomBar
-        icon={analysis?.match_score ? 'insights' : 'description'}
+        icon={aiAnalysis?.match_score ? 'insights' : 'description'}
         title="Ready to Proceed"
         subtitle={selectedResume?.file_name || 'No resume selected'}
         isActive={Boolean(selectedResume)}
@@ -584,14 +528,7 @@ export default function AIAnalysisPage() {
         <button
           type="button"
           id="add-cover-letter-btn"
-          onClick={() => {
-            navigate(`/candidate/jobs/${jobId}/ai-analysis/cover-letter`, {
-              state: {
-                selectedResume,
-                job,
-              },
-            });
-          }}
+          onClick={() => { navigate(`/candidate/jobs/${job.id}/ai-analysis/cover-letter`) }}
           className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-xl text-sm font-semibold
             text-violet-700 dark:text-violet-300
             bg-violet-50 dark:bg-violet-950/60
@@ -610,14 +547,7 @@ export default function AIAnalysisPage() {
           type="button"
           id="proceed-application-btn"
           onClick={() => {
-            navigate(`/candidate/jobs/${jobId}/review`, {
-              state: {
-                jobId,
-                selectedResume,
-                job,
-                aiAnalysis: analysis,
-              },
-            });
+            navigate(`/candidate/jobs/${job.id}/apply/review`);
           }}
           className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white
             bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700

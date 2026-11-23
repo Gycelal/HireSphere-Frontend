@@ -1,53 +1,20 @@
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { useState, useEffect } from "react"
+import { useState, useEffect, useContext } from "react"
 import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
 import ResumeSelectCard from '../../components/candidate/apply/ResumeSelectCard';
-import ResumeUploadZone from '../../components/candidate/apply/ResumeUploadZone';
+import ResumeFilePicker from '../../components/candidate/apply/ResumeFilePicker';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
+import { ApplicationContext } from '../../layouts/ApplicationLayout';
 
 export default function ResumeSelectionPage() {
-  const { jobId } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
-
-  const [job, setJob] = useState(location.state?.job || null);
-  const [loadingJob, setLoadingJob] = useState(!location.state?.job);
+  const { job, loadingJob, localResume, setLocalResume, selectedResume, setSelectedResume, aiAnalysis, setAiAnalysis } = useContext(ApplicationContext)
 
   // Resume states
   const [defaultResume, setDefaultResume] = useState(null);
   const [recentResumes, setRecentResumes] = useState([]);
-  const [newlyUploadedResumes, setNewlyUploadedResumes] = useState([]);
-  const [selectedResume, setSelectedResume] = useState(null);
   const [loadingResumes, setLoadingResumes] = useState(true);
-
-  // Fetch job details using jobId if not available from navigation state
-  useEffect(() => {
-    if (!jobId || String(job?.id) === String(jobId)) return;
-
-    let isMounted = true;
-    const fetchJobDetails = async () => {
-      setLoadingJob(true);
-      try {
-        const res = await privateApi.get(`jobs/${jobId}/`);
-        if (isMounted) {
-          setJob(res.data);
-        }
-      } catch (err) {
-        if(!isMounted) return;
-        toast.error( err.response?.data?.detail|| 'Failed to load job details');
-        navigate('/find-jobs');
-      } finally {
-        if (isMounted) {
-          setLoadingJob(false);
-        }
-      }
-    };
-    fetchJobDetails();
-    return () => {
-      isMounted = false;
-    };
-  }, [jobId, job, navigate]);
 
   // Fetch default resume and recently used resumes
   useEffect(() => {
@@ -67,7 +34,7 @@ export default function ResumeSelectionPage() {
           fetchedDefault = defaultResume;
         }
       } catch (err) {
-        if(isMounted){
+        if (isMounted) {
           toast.error(err.response?.data?.detail || 'Failed to load default resume');
         }
       }
@@ -77,7 +44,7 @@ export default function ResumeSelectionPage() {
         const recentRes = await privateApi.get('candidate/resume/recent/');
         fetchedRecents = recentRes.data || [];
       } catch (err) {
-        if(isMounted){
+        if (isMounted) {
           toast.error(err.response?.data?.detail || "Failed to fetch Recently used resumes...")
         }
       }
@@ -87,7 +54,9 @@ export default function ResumeSelectionPage() {
         setRecentResumes(fetchedRecents);
 
         if (fetchedDefault) {
-          setSelectedResume(fetchedDefault);
+          if(!selectedResume){
+            setSelectedResume({ ...fetchedDefault, source: 'saved' });
+          }
         }
 
         setLoadingResumes(false);
@@ -101,13 +70,25 @@ export default function ResumeSelectionPage() {
     };
   }, []);
 
-  const handleSelectResume = (resumeItem) => {
-    setSelectedResume(resumeItem);
+  const handleSelectResume = (resume) => {
+    setSelectedResume(resume);
+    console.log("different resume selected.")
+    setAiAnalysis(null);
+    console.log("ai analysis after resume change.", aiAnalysis)
   };
 
-  const handleUploadSuccess = (uploadedResume) => {
-    setNewlyUploadedResumes((prev) => [uploadedResume, ...prev]);
-    setSelectedResume(uploadedResume);
+  const handleLocalFileSelected = (file) => {
+    const selectedLocalResume = {
+      source: "local",
+      file,
+      file_name: file.name,
+      created_at: new Date().toISOString(),
+    };
+
+    setLocalResume(selectedLocalResume);
+    setSelectedResume(selectedLocalResume);
+    setAiAnalysis(null);
+    console.log("ai analyisis after a local file is selected", aiAnalysis)
   };
 
   const handleContinue = () => {
@@ -115,22 +96,17 @@ export default function ResumeSelectionPage() {
       toast.error('Please select or upload a resume to proceed.');
       return;
     }
-    navigate(`/candidate/jobs/${jobId}/ai-analysis?selectedResumeId=${selectedResume.id}`, {
-      state: {
-        job,
-        selectedResume,
-      },
-    });
+    navigate(`/candidate/jobs/${job.id}/apply/ai-analysis`);
   };
   const recruiterInfo = job?.recruiter;
-  const companyName = recruiterInfo?.company_or_brand_name || job?.company_name || recruiterInfo?.first_name + ' ' + recruiterInfo?.last_name ;
+  const companyName = recruiterInfo?.company_or_brand_name || job?.company_name || recruiterInfo?.first_name + ' ' + recruiterInfo?.last_name;
 
   return (
     <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full flex flex-col gap-8">
       <div className="flex flex-col gap-4">
         <button
           type="button"
-          onClick={() => navigate(`/candidate/jobs/${jobId}`)}
+          onClick={() => navigate(`/candidate/jobs/${job.id}`)}
           className="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-violet-600 dark:hover:text-violet-400 transition-colors duration-200 w-fit font-medium"
         >
           <span className="material-symbols-outlined text-[1.15rem]">arrow_back</span>
@@ -217,8 +193,14 @@ export default function ResumeSelectionPage() {
             {defaultResume ? (
               <ResumeSelectCard
                 resume={defaultResume}
-                isSelected={selectedResume?.id === defaultResume.id}
-                onSelect={handleSelectResume}
+                isSelected={
+                  selectedResume?.source === 'saved' &&
+                  selectedResume.id === defaultResume.id
+                }
+                onSelect={()=> handleSelectResume({
+                  ...defaultResume,
+                  source: "saved",
+                })}
                 badgeLabel="Default Resume"
                 badgeVariant="violet"
               />
@@ -255,8 +237,14 @@ export default function ResumeSelectionPage() {
                   <ResumeSelectCard
                     key={item.id}
                     resume={item}
-                    isSelected={selectedResume?.id === item.id}
-                    onSelect={handleSelectResume}
+                    isSelected={
+                      selectedResume?.source === 'saved' &&
+                      selectedResume.id === item.id
+                    }
+                    onSelect={()=> handleSelectResume({
+                      ...item,
+                      source: "saved"
+                    })}
                     badgeLabel="Recently Used"
                     badgeVariant="blue"
                   />
@@ -271,8 +259,7 @@ export default function ResumeSelectionPage() {
             )}
           </div>
 
-          {/* Newly Uploaded Section */}
-          {newlyUploadedResumes.length > 0 && (
+          {localResume ? (
             <div className="bg-white dark:bg-gray-900 rounded-2xl border border-emerald-100 dark:border-emerald-950/40 p-6 shadow-sm bg-gradient-to-br from-emerald-50/30 to-transparent dark:from-emerald-950/10">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2.5">
@@ -280,7 +267,7 @@ export default function ResumeSelectionPage() {
                     upload_file
                   </span>
                   <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                    Newly Uploaded
+                    New Resume
                   </h2>
                 </div>
                 <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
@@ -289,33 +276,42 @@ export default function ResumeSelectionPage() {
               </div>
 
               <div className="flex flex-col gap-3">
-                {newlyUploadedResumes.map((item) => (
-                  <ResumeSelectCard
-                    key={item.id}
-                    resume={item}
-                    isSelected={selectedResume?.id === item.id}
-                    onSelect={handleSelectResume}
-                    badgeLabel="Newly Uploaded"
-                    badgeVariant="emerald"
-                  />
-                ))}
+                <ResumeSelectCard
+                  resume={localResume}
+                  isSelected={selectedResume?.source === 'local'}
+                  onSelect={()=> handleSelectResume(localResume)}
+                  badgeLabel="New Resume"
+                  badgeVariant="emerald"
+                />
               </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setLocalResume(null);
+                  setSelectedResume(null);
+                  setAiAnalysis(null);
+                }}
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/70 border border-violet-200 dark:border-violet-800 hover:bg-violet-100 dark:hover:bg-violet-900/50 transition-colors"
+              >
+                <span className="material-symbols-outlined text-[1rem]">edit</span>
+                Change
+              </button>
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 shadow-sm">
+              <div className="flex items-center gap-2.5 mb-4">
+                <span className="material-symbols-outlined text-violet-600 dark:text-violet-400 text-[1.25rem]">
+                  add_circle
+                </span>
+                <h2 className="text-base font-bold text-gray-900 dark:text-white">
+                  Upload a New Resume
+                </h2>
+              </div>
+
+              <ResumeFilePicker onFileSelected={handleLocalFileSelected} />
             </div>
           )}
-
-          {/* Upload a New Resume Section */}
-          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-6 shadow-sm">
-            <div className="flex items-center gap-2.5 mb-4">
-              <span className="material-symbols-outlined text-violet-600 dark:text-violet-400 text-[1.25rem]">
-                add_circle
-              </span>
-              <h2 className="text-base font-bold text-gray-900 dark:text-white">
-                Upload a New Resume
-              </h2>
-            </div>
-
-            <ResumeUploadZone onUploadSuccess={handleUploadSuccess} />
-          </div>
         </div>
       )}
 
@@ -328,7 +324,7 @@ export default function ResumeSelectionPage() {
       >
         <button
           type="button"
-          onClick={() => navigate(`/candidate/jobs/${jobId}`)}
+          onClick={() => navigate(`/candidate/jobs/${job.id}`)}
           className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-sm font-semibold
             text-gray-600 dark:text-gray-300
             border border-gray-200 dark:border-gray-700
@@ -345,10 +341,9 @@ export default function ResumeSelectionPage() {
           disabled={!selectedResume}
           className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white
             transition-all duration-200 shadow-md
-            ${
-              selectedResume
-                ? 'bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 active:scale-[0.98] shadow-violet-500/25 dark:shadow-violet-950/50 cursor-pointer'
-                : 'bg-gray-300 dark:bg-gray-800 text-gray-500 dark:text-gray-600 opacity-60 cursor-not-allowed shadow-none'
+            ${selectedResume
+              ? 'bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 active:scale-[0.98] shadow-violet-500/25 dark:shadow-violet-950/50 cursor-pointer'
+              : 'bg-gray-300 dark:bg-gray-800 text-gray-500 dark:text-gray-600 opacity-60 cursor-not-allowed shadow-none'
             }
           `}
         >

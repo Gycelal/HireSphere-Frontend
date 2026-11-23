@@ -20,12 +20,12 @@ export default function JobDetailsPage({
 }) {
   const navigate = useNavigate()
 
-  const [job,       setJob]       = useState(null)
+  const [job, setJob] = useState(null)
   const [recruiter, setRecruiter] = useState(null)
-  const [loading,   setLoading]   = useState(true)
-  const [error,     setError]     = useState(false)
-  const [applying,  setApplying]  = useState(false)
-  const [applied,   setApplied]   = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(false)
+  const [applying, setApplying] = useState(false)
+  const [applied, setApplied] = useState(false)
 
   const fetchJob = async () => {
     setLoading(true)
@@ -61,9 +61,7 @@ export default function JobDetailsPage({
   // Apply for candidate
   const handleApply = () => {
     if (applied) return
-    navigate(`/candidate/jobs/${jobId}/apply`, {
-      state: { job },
-    })
+    navigate(`/candidate/jobs/${jobId}/apply`)
   }
 
   // different render states - loading/errorstate/jobdetails

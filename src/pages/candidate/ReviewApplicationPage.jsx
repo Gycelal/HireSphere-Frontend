@@ -1,24 +1,21 @@
-import { useState } from 'react';
+import { useState, useContext } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
+import { ApplicationContext } from '../../layouts/ApplicationLayout';
 
 export default function ReviewApplicationPage() {
   const { jobId } = useParams();
-  const navigate   = useNavigate();
-  const location   = useLocation();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  // State passed through router from AIAnalysisPage or CoverLetterPage
-  const job            = location.state?.job            || null;
-  const selectedResume = location.state?.selectedResume || null;
-  const coverLetter    = location.state?.coverLetter    || '';   // optional HTML string
-  const aiAnalysis     = location.state?.aiAnalysis     || null;
+  const {job, selectedResume, aiAnalysis, coverLetter} = useContext(ApplicationContext);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const recruiterInfo = job?.recruiter;
-  const companyName   =
+  const companyName =
     recruiterInfo?.company_or_brand_name ||
     (recruiterInfo?.first_name
       ? `${recruiterInfo.first_name} ${recruiterInfo.last_name || ''}`
@@ -38,7 +35,7 @@ export default function ReviewApplicationPage() {
     try {
       const payload = {
         job: Number(jobId),
-        resume:    selectedResume.id,
+        resume: selectedResume.id,
         cover_letter: hasCoverLetter ? coverLetter : '',
       };
       await privateApi.post("applications/", payload);
@@ -200,7 +197,7 @@ export default function ReviewApplicationPage() {
               type="button"
               onClick={() =>
                 navigate(`/candidate/jobs/${jobId}/ai-analysis/cover-letter`, {
-                  state: { job, selectedResume, aiAnalysis },
+                  state: { job, selectedResume },
                 })
               }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold
