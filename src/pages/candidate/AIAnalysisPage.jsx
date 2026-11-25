@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useId, useContext } from 'react';
-import { useParams, useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
@@ -19,6 +19,8 @@ export default function AIAnalysisPage() {
 
   const runAIAnalysis = useCallback(async () => {
     if (!job || !selectedResume) return;
+
+    console.log("AI REQUEST STARTED", Date.now());
 
     setLoadingAnalysis(true);
     setAnalysisError(null);
@@ -60,6 +62,7 @@ export default function AIAnalysisPage() {
     } catch (err) {
       const errorMsg = err?.response?.data?.detail || 'Failed to generate AI match analysis. Please try again.';
       setAnalysisError(errorMsg);
+      console.log("AI analysis failed", errorMsg);
       toast.error('AI analysis request failed');
     } finally {
       setLoadingAnalysis(false);
@@ -67,7 +70,12 @@ export default function AIAnalysisPage() {
   }, [job, selectedResume]);
 
   useEffect(() => {
-    if (job && selectedResume && !aiAnalysis) {
+    console.log("AI EFFECT EXECUTED", {
+        job: !!job,
+        selectedResume: !!selectedResume,
+        aiAnalysis: !!aiAnalysis
+    });
+    if (job && selectedResume && !aiAnalysis && !analysisError) {
       runAIAnalysis();
     }
   }, [job, selectedResume, runAIAnalysis, aiAnalysis]);

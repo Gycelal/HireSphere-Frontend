@@ -1,5 +1,5 @@
 import { Outlet, useNavigate, useParams } from "react-router-dom"
-import { useState, useEffect, createContext } from "react"
+import { useState, useEffect, createContext, useRef } from "react"
 import { privateApi } from "../services/api"
 import toast from "react-hot-toast";
 
@@ -27,6 +27,7 @@ const ApplicationLayout = () => {
         const fetchJob = async () => {
             setJob(null)
             setLoadingJob(true)
+            console.log("APPLICATION LAYOUT JOB EFFECT");
 
             try {
                 const res = await privateApi.get(`jobs/${jobId}/`, {
@@ -56,6 +57,18 @@ const ApplicationLayout = () => {
         };
 
     }, [jobId, navigate]);
+
+
+    const previousNavigate = useRef(navigate);
+
+    useEffect(() => {
+    console.log(
+        "Navigate identity changed:",
+        previousNavigate.current !== navigate
+    );
+
+    previousNavigate.current = navigate;
+    }, [navigate]);
     return (
         <ApplicationContext.Provider
             value={{
