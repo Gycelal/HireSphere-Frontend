@@ -9,7 +9,7 @@ import { ApplicationContext } from '../../layouts/ApplicationLayout';
 
 export default function ResumeSelectionPage() {
   const navigate = useNavigate();
-  const { job, loadingJob, localResume, setLocalResume, selectedResume, setSelectedResume, aiAnalysis, setAiAnalysis } = useContext(ApplicationContext)
+  const { job, loadingJob, localResume, setLocalResume, selectedResume, setSelectedResume, aiAnalysis, setAiAnalysis, cancelApplication } = useContext(ApplicationContext)
 
   // Resume states
   const [defaultResume, setDefaultResume] = useState(null);
@@ -106,7 +106,10 @@ export default function ResumeSelectionPage() {
       <div className="flex flex-col gap-4">
         <button
           type="button"
-          onClick={() => navigate(`/candidate/jobs/${job.id}`)}
+          onClick={async () => {
+            await cancelApplication();
+            navigate(`/candidate/jobs/${job.id}`);
+          }}
           className="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-violet-600 dark:hover:text-violet-400 transition-colors duration-200 w-fit font-medium"
         >
           <span className="material-symbols-outlined text-[1.15rem]">arrow_back</span>

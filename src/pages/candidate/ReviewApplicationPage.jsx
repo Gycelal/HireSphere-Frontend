@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
 import { ApplicationContext } from '../../layouts/ApplicationLayout';
+import { deleteApplicationDraft } from '../../utils/applicationDB';
 
 export default function ReviewApplicationPage() {
   const { jobId } = useParams();
@@ -39,6 +40,7 @@ export default function ReviewApplicationPage() {
         cover_letter: hasCoverLetter ? coverLetter : '',
       };
       await privateApi.post("applications/", payload);
+      await deleteApplicationDraft(`${userId}:${job.id}`)
       toast.success('Application submitted successfully!');
       navigate('/candidate/overview', { replace: true });
     } catch (err) {

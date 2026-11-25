@@ -1,7 +1,8 @@
 import { Outlet, useNavigate, useParams } from "react-router-dom"
-import { useState, useEffect, createContext, useRef } from "react"
+import { useState, useEffect, createContext } from "react"
 import { privateApi } from "../services/api"
 import toast from "react-hot-toast";
+import { deleteApplicationDraft } from "../utils/applicationDB";
 
 
 export const ApplicationContext = createContext();
@@ -9,6 +10,8 @@ export const ApplicationContext = createContext();
 const ApplicationLayout = () => {
     const { jobId } = useParams()
     const navigate = useNavigate();
+
+    const [isHydrated, setIsHydrated] = useState(false)
 
     const [job, setJob] = useState(null)
     const [loadingJob, setLoadingJob] = useState(true)
@@ -18,9 +21,11 @@ const ApplicationLayout = () => {
 
     const [aiAnalysis, setAiAnalysis] = useState(null)
 
+    const [coverLetter, setCoverLetter] = useState(null)
+
     // fetches job and manages its related state
     useEffect(() => {
-        if (!jobId) return;
+        if (!jobId || String(job?.id) === String(jobId)) return;
 
         const controller = new AbortController();
 
@@ -58,18 +63,64 @@ const ApplicationLayout = () => {
 
     }, [jobId, navigate]);
 
+    useEffect( ()=> {
+        if(!isHydrated) return;
 
-    const previousNavigate = useRef(navigate);
+        saveApplicationDraft({
+            id: `${userId}:${jobId}`,
+            localResume,
+            selectedResume: selectedResume ? {
+                source: selectedResume.source,
+                id: selectedResume.id,
+            }:
+            null,
+            aiAnalysis,
+            coverLetter
+        });
+    }, [isHydrated, userId, jobId, localResume, selectedResume, aiAnalysis, coverLetter])
 
-    useEffect(() => {
-    console.log(
-        "Navigate identity changed:",
-        previousNavigate.current !== navigate
-    );
+    useEffect(()=>{
+        const restoreDraft = async () => {
+            try {
+                const draft = await getApplicationDraft (
+                    `${userId}:${jobId}`
+                );
 
-    previousNavigate.current = navigate;
-    }, [navigate]);
+                if(draft) {
+                    setLocalResume(draft.localResume);
+                    if (draft.selectedResume?.source === 'local'){
+                        setSelectedResume({
+                            ...draft.localResume,
+                            source: 'local',
+                        });
+                    }
+                    setAiAnalysis(draft.aiAnalysis);
+                    setCoverLetter(draft.coverLetter);
+                }
+            }catch(error){
+                console.error("Failed to restore draft:", error)
+            }finally{
+                setIsHydrated(true);
+            }
+        };
+        restoreDraft();
+    }, [userId, jobId])
+
+    const cancelApplication = async ()=> {
+        await deleteApplicationDraft(`${userId}:${jobId}`);
+
+        navigate(`/jobs/${jobId}`)
+    }
+
+    if (!isHydrated || loadingJob){
+            return (
+                <div className="">
+                loading....
+                </div>
+            )
+        }
     return (
+        
         <ApplicationContext.Provider
             value={{
                 job,
@@ -79,7 +130,8 @@ const ApplicationLayout = () => {
                 localResume,
                 setLocalResume,
                 aiAnalysis,
-                setAiAnalysis
+                setAiAnalysis,
+                cancelApplication,
             }}
         >
             <Outlet />
