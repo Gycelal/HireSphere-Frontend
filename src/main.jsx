@@ -6,6 +6,7 @@ import './index.css'
 import App from './App.jsx'
 import { BrowserRouter } from 'react-router-dom'
 import {GoogleOAuthProvider } from "@react-oauth/google"
+import { NavigationGuardProvider } from './context/NavigationGuardContext.jsx'
 
 
 createRoot(document.getElementById('root')).render(
@@ -14,7 +15,9 @@ createRoot(document.getElementById('root')).render(
       <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}>
         <Provider store={appStore}>
           <BrowserRouter>
-            <App />
+            <NavigationGuardProvider>
+              <App />
+            </NavigationGuardProvider>
           </BrowserRouter>
         </Provider>
       </GoogleOAuthProvider>

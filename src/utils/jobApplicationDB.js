@@ -2,7 +2,7 @@ import {openDB} from "idb";
 
 
 const DB_NAME = 'hiresphere';
-const STORE_NAME = 'applicationDraft';
+const STORE_NAME = 'jobApplicationDraft';
 
 const dbPromise = openDB(DB_NAME, 1, {
     upgrade(db){
@@ -13,18 +13,18 @@ const dbPromise = openDB(DB_NAME, 1, {
 });
 
 
-export const saveApplicationDraft = async (draft) => {
+export const saveJobApplicationDraft = async (draft) => {
     const db = await dbPromise;
     await db.put(STORE_NAME, draft);
 };
 
 
-export const getApplicationDraft = async (id) => {
+export const getJobApplicationDraft = async (id) => {
     const db = await dbPromise;
     return db.get(STORE_NAME, id)
 };
 
-export const deleteApplicationDraft = async (id) => {
+export const deleteJobApplicationDraft = async (id) => {
     const db = await dbPromise;
     return db.delete(STORE_NAME, id)
 }

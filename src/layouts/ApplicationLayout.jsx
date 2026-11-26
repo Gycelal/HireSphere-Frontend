@@ -2,7 +2,7 @@ import { Outlet, useNavigate, useParams } from "react-router-dom"
 import { useState, useEffect, createContext } from "react"
 import { privateApi } from "../services/api"
 import toast from "react-hot-toast";
-import { deleteApplicationDraft } from "../utils/applicationDB";
+import { deleteJobApplicationDraft, saveJobApplicationDraft } from "../utils/jobApplicationDB";
 
 
 export const ApplicationContext = createContext();
@@ -22,6 +22,8 @@ const ApplicationLayout = () => {
     const [aiAnalysis, setAiAnalysis] = useState(null)
 
     const [coverLetter, setCoverLetter] = useState(null)
+
+    const userId = null
 
     // fetches job and manages its related state
     useEffect(() => {
@@ -63,32 +65,32 @@ const ApplicationLayout = () => {
 
     }, [jobId, navigate]);
 
-    useEffect( ()=> {
-        if(!isHydrated) return;
+    useEffect(() => {
+        if (!isHydrated) return;
 
-        saveApplicationDraft({
+        saveJobApplicationDraft({
             id: `${userId}:${jobId}`,
             localResume,
             selectedResume: selectedResume ? {
                 source: selectedResume.source,
                 id: selectedResume.id,
-            }:
-            null,
+            } :
+                null,
             aiAnalysis,
             coverLetter
         });
     }, [isHydrated, userId, jobId, localResume, selectedResume, aiAnalysis, coverLetter])
 
-    useEffect(()=>{
+    useEffect(() => {
         const restoreDraft = async () => {
             try {
-                const draft = await getApplicationDraft (
+                const draft = await getApplicationDraft(
                     `${userId}:${jobId}`
                 );
 
-                if(draft) {
+                if (draft) {
                     setLocalResume(draft.localResume);
-                    if (draft.selectedResume?.source === 'local'){
+                    if (draft.selectedResume?.source === 'local') {
                         setSelectedResume({
                             ...draft.localResume,
                             source: 'local',
@@ -97,30 +99,30 @@ const ApplicationLayout = () => {
                     setAiAnalysis(draft.aiAnalysis);
                     setCoverLetter(draft.coverLetter);
                 }
-            }catch(error){
+            } catch (error) {
                 console.error("Failed to restore draft:", error)
-            }finally{
+            } finally {
                 setIsHydrated(true);
             }
         };
         restoreDraft();
     }, [userId, jobId])
 
-    const cancelApplication = async ()=> {
-        await deleteApplicationDraft(`${userId}:${jobId}`);
+    const cancelApplication = async () => {
+        await deleteJobApplicationDraft(`${userId}:${jobId}`);
 
         navigate(`/jobs/${jobId}`)
     }
 
-    if (!isHydrated || loadingJob){
-            return (
-                <div className="">
+    if (!isHydrated || loadingJob) {
+        return (
+            <div className="">
                 loading....
-                </div>
-            )
-        }
+            </div>
+        )
+    }
     return (
-        
+
         <ApplicationContext.Provider
             value={{
                 job,

@@ -4,14 +4,13 @@ import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
 import { ApplicationContext } from '../../layouts/ApplicationLayout';
-import { deleteApplicationDraft } from '../../utils/applicationDB';
-
+import { deleteJobApplicationDraft } from '../../utils/jobApplicationDB';
 export default function ReviewApplicationPage() {
   const { jobId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
 
-  const {job, selectedResume, aiAnalysis, coverLetter} = useContext(ApplicationContext);
+  const { job, selectedResume, aiAnalysis, coverLetter } = useContext(ApplicationContext);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -40,7 +39,7 @@ export default function ReviewApplicationPage() {
         cover_letter: hasCoverLetter ? coverLetter : '',
       };
       await privateApi.post("applications/", payload);
-      await deleteApplicationDraft(`${userId}:${job.id}`)
+      await deleteJobApplicationDraft(`${userId}:${job.id}`)
       toast.success('Application submitted successfully!');
       navigate('/candidate/overview', { replace: true });
     } catch (err) {
