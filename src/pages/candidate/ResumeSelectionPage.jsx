@@ -1,4 +1,4 @@
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useState, useEffect, useContext } from "react"
 import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
@@ -6,6 +6,7 @@ import ResumeSelectCard from '../../components/candidate/apply/ResumeSelectCard'
 import ResumeFilePicker from '../../components/candidate/apply/ResumeFilePicker';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
 import { ApplicationContext } from '../../layouts/ApplicationLayout';
+
 
 export default function ResumeSelectionPage() {
   const navigate = useNavigate();
@@ -327,7 +328,7 @@ export default function ResumeSelectionPage() {
       >
         <button
           type="button"
-          onClick={() => navigate(`/candidate/jobs/${job.id}`)}
+          onClick={() => guardNvigate(`/candidate/jobs/${job.id}`)}
           className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-sm font-semibold
             text-gray-600 dark:text-gray-300
             border border-gray-200 dark:border-gray-700

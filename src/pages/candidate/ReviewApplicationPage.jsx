@@ -5,10 +5,11 @@ import { privateApi } from '../../services/api';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
 import { ApplicationContext } from '../../layouts/ApplicationLayout';
 import { deleteJobApplicationDraft } from '../../utils/jobApplicationDB';
+import { useSelector } from 'react-redux';
 export default function ReviewApplicationPage() {
   const { jobId } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
+  const {userId} = useSelector(state=> state.auth.user?.id)
 
   const { job, selectedResume, aiAnalysis, coverLetter } = useContext(ApplicationContext);
 

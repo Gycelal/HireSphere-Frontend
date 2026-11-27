@@ -3,12 +3,13 @@ import { useState, useEffect, createContext } from "react"
 import { privateApi } from "../services/api"
 import toast from "react-hot-toast";
 import { deleteJobApplicationDraft, saveJobApplicationDraft } from "../utils/jobApplicationDB";
-
+import { useSelector } from "react-redux";
 
 export const ApplicationContext = createContext();
 
 const ApplicationLayout = () => {
     const { jobId } = useParams()
+    const { userId } = useSelector(state=>state.auth.user?.id)
     const navigate = useNavigate();
 
     const [isHydrated, setIsHydrated] = useState(false)
@@ -23,7 +24,8 @@ const ApplicationLayout = () => {
 
     const [coverLetter, setCoverLetter] = useState(null)
 
-    const userId = null
+
+
 
     // fetches job and manages its related state
     useEffect(() => {
@@ -84,7 +86,7 @@ const ApplicationLayout = () => {
     useEffect(() => {
         const restoreDraft = async () => {
             try {
-                const draft = await getApplicationDraft(
+                const draft = await getJobApplicationDraft(
                     `${userId}:${jobId}`
                 );
 
@@ -134,6 +136,8 @@ const ApplicationLayout = () => {
                 aiAnalysis,
                 setAiAnalysis,
                 cancelApplication,
+                coverLetter,
+                setCoverLetter,
             }}
         >
             <Outlet />
