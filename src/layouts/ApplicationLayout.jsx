@@ -2,14 +2,14 @@ import { Outlet, useNavigate, useParams } from "react-router-dom"
 import { useState, useEffect, createContext } from "react"
 import { privateApi } from "../services/api"
 import toast from "react-hot-toast";
-import { deleteJobApplicationDraft, saveJobApplicationDraft } from "../utils/jobApplicationDB";
+import { deleteJobApplicationDraft, saveJobApplicationDraft, getJobApplicationDraft } from "../utils/jobApplicationDB";
 import { useSelector } from "react-redux";
 
 export const ApplicationContext = createContext();
 
 const ApplicationLayout = () => {
     const { jobId } = useParams()
-    const { userId } = useSelector(state=>state.auth.user?.id)
+    const userId = useSelector(state => state.auth.user?.id)
     const navigate = useNavigate();
 
     const [isHydrated, setIsHydrated] = useState(false)
@@ -23,8 +23,6 @@ const ApplicationLayout = () => {
     const [aiAnalysis, setAiAnalysis] = useState(null)
 
     const [coverLetter, setCoverLetter] = useState(null)
-
-
 
 
     // fetches job and manages its related state
@@ -73,11 +71,10 @@ const ApplicationLayout = () => {
         saveJobApplicationDraft({
             id: `${userId}:${jobId}`,
             localResume,
-            selectedResume: selectedResume ? {
-                source: selectedResume.source,
-                id: selectedResume.id,
-            } :
-                null,
+            selectedResume: selectedResume ? selectedResume.source === 'local'
+                ? { source: 'local' }
+                : selectedResume
+                : null,
             aiAnalysis,
             coverLetter
         });
@@ -89,18 +86,15 @@ const ApplicationLayout = () => {
                 const draft = await getJobApplicationDraft(
                     `${userId}:${jobId}`
                 );
-
                 if (draft) {
                     setLocalResume(draft.localResume);
                     if (draft.selectedResume?.source === 'local') {
-                        setSelectedResume({
-                            ...draft.localResume,
-                            source: 'local',
-                        });
+                        setSelectedResume({ ...draft.localResume, source: 'local' });
+                    } else if (draft.selectedResume) {
+                        setSelectedResume(draft.selectedResume);
                     }
-                    setAiAnalysis(draft.aiAnalysis);
-                    setCoverLetter(draft.coverLetter);
                 }
+
             } catch (error) {
                 console.error("Failed to restore draft:", error)
             } finally {
@@ -112,8 +106,7 @@ const ApplicationLayout = () => {
 
     const cancelApplication = async () => {
         await deleteJobApplicationDraft(`${userId}:${jobId}`);
-
-        navigate(`/jobs/${jobId}`)
+        navigate(`/candidate/jobs/${jobId}`)
     }
 
     if (!isHydrated || loadingJob) {

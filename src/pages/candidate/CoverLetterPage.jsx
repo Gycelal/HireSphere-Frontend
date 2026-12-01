@@ -1,36 +1,20 @@
-import { useCallback, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useContext, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
 import CoverLetterAssistant from '../../components/candidate/apply/CoverLetterAssistant';
 import CoverLetterEditor from '../../components/candidate/apply/CoverLetterEditor';
 import { privateApi } from '../../services/api';
+import { ApplicationContext } from '../../layouts/ApplicationLayout';
+import textToHtml from '../../utils/textToHtml';
 
-// plain-text / AI response → Tiptap HTML
-function normaliseToHtml(raw) {
-  if (!raw) return '';
-  const trimmed = raw.trim();
-  if (trimmed.startsWith('<')) return trimmed;
-  return trimmed
-    .split(/\n{2,}/)
-    .map((para) => {
-      const inner = para.trim().replace(/\n/g, '<br>');
-      return inner ? `<p>${inner}</p>` : '';
-    })
-    .filter(Boolean)
-    .join('');
-}
 
 export default function CoverLetterPage() {
   const { jobId }  = useParams();
   const navigate   = useNavigate();
-  const location   = useLocation();
 
-  // Route state received from AI Analysis page
-  const job            = location.state?.job            || null;
-  const selectedResume = location.state?.selectedResume || null;
-  const aiAnalysis     = location.state?.aiAnalysis     || null;
+  const { job, selectedResume, setCoverLetter } = useContext(ApplicationContext);
 
-  // ── editor state (source of truth) ────────────────────────────────────────
+  //editor state (source of truth)
   const [editorState, setEditorState] = useState({
     html: '', text: '', wordCount: 0, charCount: 0,
   });
@@ -42,23 +26,32 @@ export default function CoverLetterPage() {
   const [isGenerating,  setIsGenerating]  = useState(false);
   const [generateError, setGenerateError] = useState(null);
 
-  // ── assistant panel ────────────────────────────────────────────────────────
+  //assistant panel
   const [assistantOpen, setAssistantOpen] = useState(false);
 
   const handleEditorUpdate = useCallback((data) => {
     setEditorState(data);
   }, []);
 
-  // ── one-shot generation ───────────────────────────────────────────────────
+  //one-shot generation
   const handleGenerate = useCallback(async () => {
     setIsGenerating(true);
     setGenerateError(null);
     try {
-      const res = await privateApi.post('candidate/ai/generate-cover-letter/', {
+      let res;
+      if (selectedResume?.source === 'local'){
+        const form = new FormData();
+        form.append("job_id", jobId);
+        form.append("resume_file", selectedResume.file);
+        res = await privateApi.post('candidate/ai/generate-cover-letter/', form);
+      }else{
+        const res = await privateApi.post('candidate/ai/generate-cover-letter/', {
         job_id:    jobId,
         resume_id: selectedResume?.id,
       });
-      setGeneratedContent(normaliseToHtml(res?.data?.cover_letter || ''));
+      }
+      setGeneratedContent(textToHtml(res?.data?.cover_letter || ''));
+      
     } catch (err) {
       setGenerateError(
         err.response?.data?.detail || 'Failed to generate cover letter. Please try again.'
@@ -68,7 +61,7 @@ export default function CoverLetterPage() {
     }
   }, [jobId, selectedResume]);
 
-  // ── assistant proposal handlers ───────────────────────────────────────────
+  // assistant proposal handlers
   // Called immediately when AI returns an update — previews in editor
   const handlePreview = useCallback((html) => {
     setPendingProposal({ snapshotHtml: editorState.html });
@@ -97,8 +90,6 @@ export default function CoverLetterPage() {
 
   return (
     <div className="min-h-[calc(100vh-140px)] py-8 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full flex flex-col gap-8">
-
-      {/* ── Top Navigation & Header ── */}
       <div className="flex flex-col gap-4">
         <button
           type="button"
@@ -126,8 +117,6 @@ export default function CoverLetterPage() {
               </div>
             </div>
           </div>
-
-          {/* Job Target Context */}
           {job && (
             <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
               <div className="flex items-center gap-2">
@@ -147,7 +136,7 @@ export default function CoverLetterPage() {
         </div>
       </div>
 
-      {/* ── Editor + Assistant split layout ── */}
+      {/* editor plus chat assistant wrapper layout*/}
       <div className={`flex gap-5 items-start transition-all duration-300 ${assistantOpen ? 'flex-col lg:flex-row' : 'flex-col'}`}>
 
         {/* Editor card */}
@@ -155,7 +144,7 @@ export default function CoverLetterPage() {
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-gray-100 dark:border-gray-800">
 
-            {/* AI action buttons */}
+            {/* AI feature toggle buttons */}
             <div className="flex flex-col gap-1.5">
               <span className="text-[0.68rem] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 pl-0.5">
                 Start with AI
@@ -188,7 +177,7 @@ export default function CoverLetterPage() {
                   )}
                 </button>
 
-                {/* Write with assistant — toggles the panel */}
+                {/* Write with assistant */}
                 <button
                   type="button"
                   id="open-assistant-btn"
@@ -202,7 +191,7 @@ export default function CoverLetterPage() {
                     }`}
                 >
                   <span className="material-symbols-outlined text-[1.05rem]">chat</span>
-                  <span>Write with assistant</span>
+                  <span>{!assistantOpen ? "Write with assistant" : "Close Assistant"} </span>
                 </button>
               </div>
             </div>
@@ -215,7 +204,7 @@ export default function CoverLetterPage() {
             </div>
           </div>
 
-          {/* Generate error banner */}
+          {/* error banner */}
           {generateError && (
             <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900/40 text-xs text-red-700 dark:text-red-300">
               <span className="material-symbols-outlined text-[1.15rem] text-red-500 shrink-0">error</span>
@@ -240,7 +229,7 @@ export default function CoverLetterPage() {
           />
         </div>
 
-        {/* Assistant panel — same height as editor card */}
+        {/* Assistant panel  */}
         {assistantOpen && (
           <div className="w-full lg:w-[380px] xl:w-[420px] shrink-0 self-stretch"
             style={{ minHeight: '520px' }}>
@@ -282,15 +271,8 @@ export default function CoverLetterPage() {
           type="button"
           id="save-cover-letter-btn"
           onClick={() => {
-            navigate(`/candidate/jobs/${jobId}/review`, {
-              state: {
-                jobId,
-                selectedResume,
-                job,
-                aiAnalysis,
-                coverLetter: editorState.html,
-              },
-            });
+            setCoverLetter(editorState.html);
+            navigate(`/candidate/jobs/${jobId}/apply/review`);
           }}
           className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white
             bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700

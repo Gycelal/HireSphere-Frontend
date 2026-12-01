@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { privateApi } from '../../../services/api';
 import ChatPanel from '../../common/ui/ChatPanel';
+import textToHtml from '../../../utils/textToHtml';
 
 const MAX_HISTORY = 10;
 const MAX_INPUT   = 2000;
 
-// ── helpers ──────────────────────────────────────────────────────────────────
+// helpers 
 
 /** Map HTTP status / network error → user-friendly string */
 function friendlyError(err) {
@@ -30,25 +31,12 @@ function friendlyError(err) {
   }
 }
 
-/** Plain-text paragraphs → Tiptap-compatible HTML */
-function textToHtml(raw) {
-  if (!raw) return '';
-  const trimmed = raw.trim();
-  if (trimmed.startsWith('<')) return trimmed;
-  return trimmed
-    .split(/\n{2,}/)
-    .map((para) => {
-      const inner = para.trim().replace(/\n/g, '<br>');
-      return inner ? `<p>${inner}</p>` : '';
-    })
-    .filter(Boolean)
-    .join('');
-}
+
 
 let _msgId = 0;
 function nextId() { return ++_msgId; }
 
-// ── ApproveRejectBar ──────────────────────────────────────────────────────────
+// ApproveRejectBar 
 
 function ApproveRejectBar({ onApprove, onReject }) {
   return (
@@ -79,7 +67,7 @@ function ApproveRejectBar({ onApprove, onReject }) {
   );
 }
 
-// ── CoverLetterAssistant ──────────────────────────────────────────────────────
+// CoverLetterAssistant
 
 /**
  * CoverLetterAssistant
@@ -139,8 +127,7 @@ export default function CoverLetterAssistant({
     };
   }, []);
 
-  // ── send ──────────────────────────────────────────────────────────────────
-
+  //send
   const handleSend = useCallback(async () => {
     const instruction = inputValue.trim();
     if (!instruction) return;
@@ -222,8 +209,7 @@ export default function CoverLetterAssistant({
     }
   }, [inputValue, isLoading, jobId, resumeId, editorHtml, editorText]);
 
-  // ── approve / reject ──────────────────────────────────────────────────────
-
+  
   function handleApprove() {
     if (!pendingProposal) return;
     onApprove?.();
@@ -236,7 +222,6 @@ export default function CoverLetterAssistant({
     setPendingProposal(null);
   }
 
-  // ── render ────────────────────────────────────────────────────────────────
 
   // Inject ApproveRejectBar into the latest assistant bubble with a pending proposal
   const displayMessages = messages.map((msg) => {

@@ -8,7 +8,7 @@ function ToolbarBtn({ onClick, isActive, disabled, title, icon, children }) {
     <button
       type="button"
       onMouseDown={(e) => {
-        e.preventDefault(); // keep editor focus
+        e.preventDefault(); 
         if (!disabled) onClick();
       }}
       disabled={disabled}
@@ -60,7 +60,7 @@ export default function CoverLetterEditor({ placeholder = '', onUpdate, initialC
     },
   });
 
-  // Sync external initialContent changes (e.g. AI-generated text)
+  // Sync external initialContent changes (AI-generated text)
   useEffect(() => {
     if (editor && initialContent && editor.getHTML() !== initialContent) {
       editor.commands.setContent(initialContent, false);

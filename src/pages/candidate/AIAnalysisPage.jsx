@@ -536,7 +536,7 @@ export default function AIAnalysisPage() {
         <button
           type="button"
           id="add-cover-letter-btn"
-          onClick={() => { navigate(`/candidate/jobs/${job.id}/ai-analysis/cover-letter`) }}
+          onClick={() => { navigate(`/candidate/jobs/${job.id}/apply/cover-letter`) }}
           className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4.5 py-2.5 rounded-xl text-sm font-semibold
             text-violet-700 dark:text-violet-300
             bg-violet-50 dark:bg-violet-950/60

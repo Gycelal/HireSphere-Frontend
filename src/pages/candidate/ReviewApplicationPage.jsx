@@ -1,5 +1,5 @@
 import { useState, useContext } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { privateApi } from '../../services/api';
 import ApplyBottomBar from '../../components/candidate/apply/ApplyBottomBar';
@@ -8,8 +8,8 @@ import { deleteJobApplicationDraft } from '../../utils/jobApplicationDB';
 import { useSelector } from 'react-redux';
 export default function ReviewApplicationPage() {
   const { jobId } = useParams();
+  const userId = useSelector(state=> state.auth.user?.id)
   const navigate = useNavigate();
-  const {userId} = useSelector(state=> state.auth.user?.id)
 
   const { job, selectedResume, aiAnalysis, coverLetter } = useContext(ApplicationContext);
 
@@ -121,11 +121,7 @@ export default function ReviewApplicationPage() {
             </div>
             <button
               type="button"
-              onClick={() =>
-                navigate(`/candidate/jobs/${jobId}/apply`, {
-                  state: { job },
-                })
-              }
+              onClick={() => navigate(`/candidate/jobs/${jobId}/apply`)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold
                 text-violet-700 dark:text-violet-300
                 bg-violet-50 dark:bg-violet-950/60
@@ -197,11 +193,7 @@ export default function ReviewApplicationPage() {
             </div>
             <button
               type="button"
-              onClick={() =>
-                navigate(`/candidate/jobs/${jobId}/ai-analysis/cover-letter`, {
-                  state: { job, selectedResume },
-                })
-              }
+              onClick={() => navigate(`/candidate/jobs/${jobId}/apply/cover-letter`)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold
                 text-violet-700 dark:text-violet-300
                 bg-violet-50 dark:bg-violet-950/60
