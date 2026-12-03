@@ -24,7 +24,7 @@ export default function ReviewApplicationPage() {
 
   const hasCoverLetter = coverLetter && coverLetter.trim().replace(/<[^>]*>/g, '').trim().length > 0;
 
-  // ── submit ────────────────────────────────────────────────────────────────
+  
   const handleSubmit = async () => {
     if (isSubmitting) return;
     if (!selectedResume?.id) {

@@ -131,7 +131,7 @@ export default function ChatPanel({
           </div>
         )}
 
-        {/* Bubbles */}
+        {/* Messages */}
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -146,7 +146,6 @@ export default function ChatPanel({
                 }
               `}
             >
-              {/* Plain-text only — never dangerouslySetInnerHTML */}
               {msg.content}
             </div>
 

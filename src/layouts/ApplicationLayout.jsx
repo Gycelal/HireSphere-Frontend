@@ -24,6 +24,8 @@ const ApplicationLayout = () => {
 
     const [coverLetter, setCoverLetter] = useState(null)
 
+    const [assistantMessages, setAssistantMessages] = useState([])
+
 
     // fetches job and manages its related state
     useEffect(() => {
@@ -76,9 +78,10 @@ const ApplicationLayout = () => {
                 : selectedResume
                 : null,
             aiAnalysis,
-            coverLetter
+            coverLetter,
+            assistantMessages,
         });
-    }, [isHydrated, userId, jobId, localResume, selectedResume, aiAnalysis, coverLetter])
+    }, [isHydrated, userId, jobId, localResume, selectedResume, aiAnalysis, coverLetter, assistantMessages])
 
     useEffect(() => {
         const restoreDraft = async () => {
@@ -93,6 +96,15 @@ const ApplicationLayout = () => {
                     } else if (draft.selectedResume) {
                         setSelectedResume(draft.selectedResume);
                     }
+                    setAiAnalysis(draft.aiAnalysis ?? null);
+                    setCoverLetter(draft.coverLetter ?? null);
+                    setAssistantMessages(
+                        Array.isArray(draft.assistantMessages) ? draft.assistantMessages : []
+                    );
+                } else {
+                    setAiAnalysis(null);
+                    setCoverLetter(null);
+                    setAssistantMessages([]);
                 }
 
             } catch (error) {
@@ -131,6 +143,8 @@ const ApplicationLayout = () => {
                 cancelApplication,
                 coverLetter,
                 setCoverLetter,
+                assistantMessages,
+                setAssistantMessages,
             }}
         >
             <Outlet />

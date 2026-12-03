@@ -1,6 +1,6 @@
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect } from 'react';
+import { useCallback, useEffect } from 'react';
 
 
 function ToolbarBtn({ onClick, isActive, disabled, title, icon, children }) {
@@ -36,6 +36,14 @@ function Divider() {
 }
 
 export default function CoverLetterEditor({ placeholder = '', onUpdate, initialContent = '', isGenerating = false, isPending = false }) {
+  const emitState = useCallback((editorInstance) => {
+    if (!onUpdate) return;
+    const html = editorInstance.getHTML();
+    const text = editorInstance.getText();
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    onUpdate({ html, text, wordCount: words, charCount: text.length });
+  }, [onUpdate]);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
@@ -50,22 +58,26 @@ export default function CoverLetterEditor({ placeholder = '', onUpdate, initialC
         spellcheck: 'true',
       },
     },
-    onUpdate({ editor }) {
-      if (onUpdate) {
-        const html = editor.getHTML();
-        const text = editor.getText();
-        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
-        onUpdate({ html, text, wordCount: words, charCount: text.length });
+    onCreate({ editor }) {
+      if (!editor.isEmpty) {
+        emitState(editor);
       }
+    },
+    onUpdate({ editor }) {
+      emitState(editor);
     },
   });
 
-  // Sync external initialContent changes (AI-generated text)
+  // Sync external initialContent changes (AI-generated text / reset)
   useEffect(() => {
-    if (editor && initialContent && editor.getHTML() !== initialContent) {
-      editor.commands.setContent(initialContent, false);
+    if (!editor) return;
+    const target = initialContent ?? '';
+    if (target === '' && editor.isEmpty) return;
+    if (editor.getHTML() !== target) {
+      editor.commands.setContent(target, { emitUpdate: false });
+      emitState(editor);
     }
-  }, [initialContent, editor]);
+  }, [initialContent, editor, emitState]);
 
   const isEmpty = editor ? editor.isEmpty : true;
 

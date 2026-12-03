@@ -12,45 +12,48 @@ export default function CoverLetterPage() {
   const { jobId }  = useParams();
   const navigate   = useNavigate();
 
-  const { job, selectedResume, setCoverLetter } = useContext(ApplicationContext);
+  const { job, selectedResume, coverLetter, setCoverLetter, assistantMessages, setAssistantMessages } = useContext(ApplicationContext);
+  console.log("cover letter in coverletter page:", coverLetter)
 
-  //editor state (source of truth)
+  //the state used to manage the state of tip-tap text editor so this is the source of truth.
   const [editorState, setEditorState] = useState({
     html: '', text: '', wordCount: 0, charCount: 0,
   });
-  // Drives content injection into Tiptap via initialContent prop
-  const [generatedContent, setGeneratedContent] = useState('');
-  // Tracks whether an AI proposal is currently being previewed in the editor
-  const [pendingProposal, setPendingProposal] = useState(null); // { snapshotHtml }
+    
 
   const [isGenerating,  setIsGenerating]  = useState(false);
   const [generateError, setGenerateError] = useState(null);
 
-  //assistant panel
+  //states to manage writing assistant
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const [pendingProposal, setPendingProposal] = useState(null); // { snapshotHtml }
 
   const handleEditorUpdate = useCallback((data) => {
     setEditorState(data);
-  }, []);
+    setCoverLetter(data.html)
+  }, [setCoverLetter]);
 
   //one-shot generation
   const handleGenerate = useCallback(async () => {
+    console.log("handle generate called")
     setIsGenerating(true);
     setGenerateError(null);
     try {
-      let res;
-      if (selectedResume?.source === 'local'){
-        const form = new FormData();
-        form.append("job_id", jobId);
-        form.append("resume_file", selectedResume.file);
-        res = await privateApi.post('candidate/ai/generate-cover-letter/', form);
-      }else{
-        const res = await privateApi.post('candidate/ai/generate-cover-letter/', {
-        job_id:    jobId,
-        resume_id: selectedResume?.id,
-      });
+      let payload;
+      if (selectedResume?.source === 'local') {
+        payload = new FormData();
+        payload.append('job_id', jobId);
+        payload.append('resume_file', selectedResume.file);
+      } else {
+        payload = {
+          job_id:    jobId,
+          resume_id: selectedResume?.id,
+        };
       }
-      setGeneratedContent(textToHtml(res?.data?.cover_letter || ''));
+      const res = await privateApi.post('candidate/ai/generate-cover-letter/', payload);
+      console.log("one time generation result:", res)
+      setCoverLetter(textToHtml(res?.data?.cover_letter || ''));
+      console.log("cover letter in GeneratedContent", coverLetter)
       
     } catch (err) {
       setGenerateError(
@@ -59,25 +62,23 @@ export default function CoverLetterPage() {
     } finally {
       setIsGenerating(false);
     }
-  }, [jobId, selectedResume]);
+  }, [jobId, selectedResume, setCoverLetter]);
 
-  // assistant proposal handlers
-  // Called immediately when AI returns an update — previews in editor
+  
+  // helper functions to work with ai writing assistant
   const handlePreview = useCallback((html) => {
     setPendingProposal({ snapshotHtml: editorState.html });
-    setGeneratedContent(html);
-  }, [editorState.html]);
+    setCoverLetter(html);
+  }, [editorState.html, setCoverLetter]);
 
-  // User approved — content is already in the editor, just clear pending state
   const handleApprove = useCallback(() => {
     setPendingProposal(null);
   }, []);
 
-  // User rejected — restore original content
   const handleReject = useCallback((snapshotHtml) => {
-    setGeneratedContent(snapshotHtml);
+    setCoverLetter(snapshotHtml);
     setPendingProposal(null);
-  }, []);
+  }, [setCoverLetter]);
 
   const recruiterInfo = job?.recruiter;
   const companyName   =
@@ -93,7 +94,7 @@ export default function CoverLetterPage() {
       <div className="flex flex-col gap-4">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() => navigate(`/candidate/jobs/${jobId}/apply/ai-analysis`)}
           className="inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400 hover:text-violet-600 dark:hover:text-violet-400 transition-colors duration-200 w-fit font-medium cursor-pointer"
         >
           <span className="material-symbols-outlined text-[1.15rem]">arrow_back</span>
@@ -223,7 +224,7 @@ export default function CoverLetterPage() {
           {/* Editor */}
           <CoverLetterEditor
             onUpdate={handleEditorUpdate}
-            initialContent={generatedContent}
+            initialContent={coverLetter}
             isGenerating={isGenerating}
             isPending={!!pendingProposal}
           />
@@ -236,9 +237,11 @@ export default function CoverLetterPage() {
             <div className="h-full" style={{ minHeight: '520px' }}>
               <CoverLetterAssistant
                 jobId={jobId}
-                resumeId={selectedResume?.id}
+                selectedResume={selectedResume}
                 editorHtml={editorState.html}
                 editorText={editorState.text}
+                messages={assistantMessages}
+                setMessages={setAssistantMessages}
                 onPreview={handlePreview}
                 onApprove={handleApprove}
                 onReject={handleReject}
@@ -270,10 +273,7 @@ export default function CoverLetterPage() {
         <button
           type="button"
           id="save-cover-letter-btn"
-          onClick={() => {
-            setCoverLetter(editorState.html);
-            navigate(`/candidate/jobs/${jobId}/apply/review`);
-          }}
+          onClick={() => navigate(`/candidate/jobs/${jobId}/apply/review`)}
           className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white
             bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700
             active:scale-[0.98] transition-all duration-200 shadow-md shadow-violet-500/25 dark:shadow-violet-950/50 cursor-pointer"

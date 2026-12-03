@@ -7,37 +7,10 @@ const MAX_HISTORY = 10;
 const MAX_INPUT   = 2000;
 
 // helpers 
-
-/** Map HTTP status / network error → user-friendly string */
-function friendlyError(err) {
-  if (!err.response) {
-    return 'Network error. Please check your connection and try again.';
-  }
-  const { status, data } = err.response;
-  const detail = data?.detail || data?.message || null;
-
-  switch (status) {
-    case 400:
-      return detail || 'The request was invalid. Please check your input and try again.';
-    case 401:
-    case 403:
-      return 'Authentication error. Please refresh the page and try again.';
-    case 404:
-      return 'The selected job or resume could not be found. Please go back and re-select.';
-    case 503:
-      return 'The AI service is temporarily unavailable. Please try again in a moment.';
-    default:
-      return detail || `Unexpected error (${status}). Please try again.`;
-  }
-}
-
-
-
 let _msgId = 0;
-function nextId() { return ++_msgId; }
+function nextId() { return `${Date.now()}-${++_msgId}`; }
 
-// ApproveRejectBar 
-
+// ApproveRejectBar
 function ApproveRejectBar({ onApprove, onReject }) {
   return (
     <div className="mt-2 flex items-center gap-2">
@@ -67,56 +40,54 @@ function ApproveRejectBar({ onApprove, onReject }) {
   );
 }
 
-// CoverLetterAssistant
-
 /**
  * CoverLetterAssistant
  *
  * Props
  * ─────
- * jobId      number | string   — sent as job_id in every request
- * resumeId   number | string   — sent as resume_id in every request
- * editorHtml string            — current editor HTML
- * editorText string            — current editor plain text (sent to backend)
- * onPreview  (html: string) => void  — immediately loads proposal into editor for preview
- * onApprove  () => void        — commits the previewed content (clears pending state in page)
- * onReject   (snapshotHtml: string) => void  — restores original content
- * onClose    () => void        — close the panel
+ * jobId          number | string   — sent as job_id in every request
+ * selectedResume object            — saved resume ({ id }) or local resume ({ source: 'local', file })
+ * editorHtml     string            — current editor HTML
+ * editorText     string            — current editor plain text (sent to backend)
+ * messages       Message[]         — persisted conversation history from ApplicationContext
+ * setMessages    (updater) => void — updates persisted conversation history
+ * onPreview      (html: string) => void  — immediately loads proposal into editor for preview
+ * onApprove      () => void        — commits the previewed content (clears pending state in page)
+ * onReject       (snapshotHtml: string) => void  — restores original content
+ * onClose        () => void        — close the panel
  */
+
 export default function CoverLetterAssistant({
   jobId,
-  resumeId,
+  selectedResume,
   editorHtml,
   editorText,
+  messages = [],
+  setMessages,
   onPreview,
   onApprove,
   onReject,
   onClose,
 }) {
-  const [messages,        setMessages]        = useState([]);
   const [inputValue,      setInputValue]      = useState('');
   const [isLoading,       setIsLoading]       = useState(false);
   const [error,           setError]           = useState(null);
   // pendingProposal: { msgId, snapshotHtml }
   const [pendingProposal, setPendingProposal] = useState(null);
 
-  // In-memory conversation history
-  const historyRef  = useRef([]);
   // Abort controller for in-flight request
   const abortRef    = useRef(null);
   // Track mount status to ignore stale responses
   const mountedRef  = useRef(true);
 
-  // Reset everything when job/resume context changes
+  // Reset transient UI state when job/resume context changes (keep persisted messages)
   useEffect(() => {
-    setMessages([]);
     setInputValue('');
     setIsLoading(false);
     setError(null);
     setPendingProposal(null);
-    historyRef.current = [];
     abortRef.current?.abort();
-  }, [jobId, resumeId]);
+  }, [jobId, selectedResume]);
 
   // Mark unmounted so stale responses are dropped
   useEffect(() => {
@@ -134,6 +105,12 @@ export default function CoverLetterAssistant({
     if (instruction.length > MAX_INPUT) return;
     if (isLoading) return;
 
+    const isLocalResume = selectedResume?.source === 'local';
+    if (isLocalResume ? !selectedResume?.file : !selectedResume?.id) {
+      setError('No resume selected. Please select a resume first.');
+      return;
+    }
+
     // Snapshot the editor HTML at send time (for reject rollback)
     const snapshotHtml = editorHtml;
 
@@ -144,16 +121,29 @@ export default function CoverLetterAssistant({
     setError(null);
     setIsLoading(true);
 
-    // Build capped history slice (latest 10 prior exchanges)
-    const historySlice = historyRef.current.slice(-MAX_HISTORY);
+    // Build capped history slice (latest 10 prior exchanges) from persisted messages
+    const historySlice = messages
+      .slice(-MAX_HISTORY)
+      .map(({ role, content }) => ({ role, content }));
+    const currentLetter = (editorText || '').slice(0, 15000);
 
-    const payload = {
-      job_id:               Number(jobId),
-      resume_id:            Number(resumeId),
-      message:              instruction,
-      current_cover_letter: (editorText || '').slice(0, 15000),
-      history:              historySlice,
-    };
+    let payload;
+    if (isLocalResume) {
+      payload = new FormData();
+      payload.append('job_id', Number(jobId));
+      payload.append('resume_file', selectedResume.file);
+      payload.append('message', instruction);
+      payload.append('current_cover_letter', currentLetter);
+      payload.append('history', JSON.stringify(historySlice));
+    } else {
+      payload = {
+        job_id:               Number(jobId),
+        resume_id:            Number(selectedResume.id),
+        message:              instruction,
+        current_cover_letter: currentLetter,
+        history:              historySlice,
+      };
+    }
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -191,23 +181,20 @@ export default function CoverLetterAssistant({
         ]);
       }
 
-      historyRef.current = [
-        ...historyRef.current,
-        { role: 'user',      content: instruction },
-        { role: 'assistant', content: assistant_message },
-      ];
-
     } catch (err) {
+      if (err.name === 'CanceledError' || err.name === 'AbortError') {
+        setMessages((prev) => prev.filter((m) => m.id !== userMsgId));
+        return;
+      }
       if (!mountedRef.current) return;
-      if (err.name === 'CanceledError' || err.name === 'AbortError') return;
 
       setInputValue(instruction);
       setMessages((prev) => prev.filter((m) => m.id !== userMsgId));
-      setError(friendlyError(err));
+      setError(err.response?.data?.detail || "Failed to get a response. Please try again.");
     } finally {
       if (mountedRef.current) setIsLoading(false);
     }
-  }, [inputValue, isLoading, jobId, resumeId, editorHtml, editorText]);
+  }, [inputValue, isLoading, jobId, selectedResume, editorHtml, editorText, messages, setMessages, onPreview]);
 
   
   function handleApprove() {
