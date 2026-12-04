@@ -20,7 +20,12 @@ export default function AIAnalysisPage() {
   const runAIAnalysis = useCallback(async () => {
     if (!job || !selectedResume) return;
 
-    console.log("AI REQUEST STARTED", Date.now());
+    const isResumeLocal = selectedResume?.source === "local";
+    if(isResumeLocal ? !selectedResume?.file : !selectedResume?.id){
+      setAnalysisError("Selected resume file is unabailable. Please go back and select your resume again.");
+      setLoadingAnalysis(false);
+      return;
+    }
 
     setLoadingAnalysis(true);
     setAnalysisError(null);
@@ -29,7 +34,7 @@ export default function AIAnalysisPage() {
 
       let response;
 
-      if (selectedResume.source === "local" && selectedResume.file) {
+      if (isResumeLocal) {
         const formData = new FormData();
         formData.append("job_id", job.id);
         formData.append("file", selectedResume.file);
@@ -39,7 +44,7 @@ export default function AIAnalysisPage() {
           formData
         );
 
-      } else if (selectedResume.id) {
+      } else {
         response = await privateApi.post(
           "candidate/ai/analyze-match/",
           {
@@ -70,11 +75,6 @@ export default function AIAnalysisPage() {
   }, [job, selectedResume]);
 
   useEffect(() => {
-    console.log("AI EFFECT EXECUTED", {
-        job: !!job,
-        selectedResume: !!selectedResume,
-        aiAnalysis: !!aiAnalysis
-    });
     if (job && selectedResume && !aiAnalysis && !analysisError) {
       runAIAnalysis();
     }

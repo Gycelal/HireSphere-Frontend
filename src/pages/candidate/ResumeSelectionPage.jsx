@@ -328,7 +328,7 @@ export default function ResumeSelectionPage() {
       >
         <button
           type="button"
-          onClick={() => guardNvigate(`/candidate/jobs/${job.id}`)}
+          onClick={() => navigate(`/candidate/jobs/${job.id}`)}
           className="flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-sm font-semibold
             text-gray-600 dark:text-gray-300
             border border-gray-200 dark:border-gray-700

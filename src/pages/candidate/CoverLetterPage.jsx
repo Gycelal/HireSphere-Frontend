@@ -9,24 +9,23 @@ import textToHtml from '../../utils/textToHtml';
 
 
 export default function CoverLetterPage() {
-  const { jobId }  = useParams();
-  const navigate   = useNavigate();
+  const { jobId } = useParams();
+  const navigate = useNavigate();
 
-  const { job, selectedResume, coverLetter, setCoverLetter, assistantMessages, setAssistantMessages } = useContext(ApplicationContext);
+  const { job, selectedResume, coverLetter, setCoverLetter, assistantMessages, setAssistantMessages, previousCoverLetter, setPreviousCoverLetter } = useContext(ApplicationContext);
   console.log("cover letter in coverletter page:", coverLetter)
 
   //the state used to manage the state of tip-tap text editor so this is the source of truth.
   const [editorState, setEditorState] = useState({
     html: '', text: '', wordCount: 0, charCount: 0,
   });
-    
 
-  const [isGenerating,  setIsGenerating]  = useState(false);
+
+  const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState(null);
 
   //states to manage writing assistant
-  const [assistantOpen, setAssistantOpen] = useState(false);
-  const [pendingProposal, setPendingProposal] = useState(null); // { snapshotHtml }
+  const [assistantOpen, setAssistantOpen] = useState(Boolean(previousCoverLetter));
 
   const handleEditorUpdate = useCallback((data) => {
     setEditorState(data);
@@ -35,6 +34,7 @@ export default function CoverLetterPage() {
 
   //one-shot generation
   const handleGenerate = useCallback(async () => {
+    if (!selectedResume) return;
     console.log("handle generate called")
     setIsGenerating(true);
     setGenerateError(null);
@@ -46,15 +46,16 @@ export default function CoverLetterPage() {
         payload.append('resume_file', selectedResume.file);
       } else {
         payload = {
-          job_id:    jobId,
+          job_id: jobId,
           resume_id: selectedResume?.id,
         };
       }
       const res = await privateApi.post('candidate/ai/generate-cover-letter/', payload);
       console.log("one time generation result:", res)
       setCoverLetter(textToHtml(res?.data?.cover_letter || ''));
+      setPreviousCoverLetter(null);
       console.log("cover letter in GeneratedContent", coverLetter)
-      
+
     } catch (err) {
       setGenerateError(
         err.response?.data?.detail || 'Failed to generate cover letter. Please try again.'
@@ -62,26 +63,27 @@ export default function CoverLetterPage() {
     } finally {
       setIsGenerating(false);
     }
-  }, [jobId, selectedResume, setCoverLetter]);
+  }, [jobId, selectedResume, setCoverLetter, setPreviousCoverLetter]);
 
-  
+
   // helper functions to work with ai writing assistant
-  const handlePreview = useCallback((html) => {
-    setPendingProposal({ snapshotHtml: editorState.html });
+  const handlePreview = useCallback((html, msgId) => {
+    setPreviousCoverLetter({ msgId, snapshotHtml: editorState.html });
     setCoverLetter(html);
-  }, [editorState.html, setCoverLetter]);
+  }, [editorState.html, setCoverLetter, setPreviousCoverLetter]);
 
   const handleApprove = useCallback(() => {
-    setPendingProposal(null);
-  }, []);
+    setPreviousCoverLetter(null);
+  }, [setPreviousCoverLetter]);
 
-  const handleReject = useCallback((snapshotHtml) => {
-    setCoverLetter(snapshotHtml);
-    setPendingProposal(null);
-  }, [setCoverLetter]);
+  const handleReject = useCallback(() => {
+    if (!previousCoverLetter) return;
+    setCoverLetter(previousCoverLetter.snapshotHtml);
+    setPreviousCoverLetter(null);
+  }, [previousCoverLetter, setCoverLetter, setPreviousCoverLetter]);
 
   const recruiterInfo = job?.recruiter;
-  const companyName   =
+  const companyName =
     recruiterInfo?.company_or_brand_name ||
     (recruiterInfo?.first_name
       ? `${recruiterInfo.first_name} ${recruiterInfo.last_name || ''}`
@@ -226,7 +228,7 @@ export default function CoverLetterPage() {
             onUpdate={handleEditorUpdate}
             initialContent={coverLetter}
             isGenerating={isGenerating}
-            isPending={!!pendingProposal}
+            isPending={!!previousCoverLetter}
           />
         </div>
 
@@ -238,7 +240,7 @@ export default function CoverLetterPage() {
               <CoverLetterAssistant
                 jobId={jobId}
                 selectedResume={selectedResume}
-                editorHtml={editorState.html}
+                previousCoverLetter={previousCoverLetter}
                 editorText={editorState.text}
                 messages={assistantMessages}
                 setMessages={setAssistantMessages}
